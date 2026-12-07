@@ -1,0 +1,23 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+local linters = new Mapping<String, Step> {
+  // hexlet-check.yml has a generator header, so jactionlint skips policy rules there (generated-files: skip-policy)
+  ["jactionlint"] = Builtins.jactionlint
+}
+
+hooks {
+  ["pre-commit"] {
+    steps = linters
+  }
+  ["pre-push"] {
+    steps = linters
+  }
+  ["check"] {
+    steps = linters
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}

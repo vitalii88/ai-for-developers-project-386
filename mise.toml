@@ -1,0 +1,12 @@
+[tools]
+hk = "2.15.0"
+jactionlint = "2.7.1"
+shellcheck = "0.12.0" # jactionlint runs it on `run:` scripts
+
+[tasks.check]
+description = "Run every check; CI runs exactly this"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Apply the safe autofixes"
+run = "hk fix --all"
