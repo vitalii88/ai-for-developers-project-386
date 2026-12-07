@@ -14,6 +14,10 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## The spec of a stage
+
+Before `/implement`, publish the summary the user confirmed at the end of the interview as an issue labelled `ready-for-agent`, and close it from the PR with `Closes #<n>`. `/code-review` then finds the spec for its Spec axis from the commit or PR reference.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

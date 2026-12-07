@@ -10,6 +10,7 @@
 - `backend/` — Go, стандартный `net/http`. Тесты — `go test`, линтер — golangci-lint.
 - `frontend/` — React, TypeScript, Vite, Mantine. Тесты — Vitest, линтеры — ESLint и `tsc`.
 - Версии всех инструментов закреплены в `mise.toml`.
+- Перед работой над интерфейсом смотрите эталон Хекслета: `docs/agents/hexlet.md`.
 - `mise run dev` запускает в фоне (mise daemons) бэкенд на `localhost:8080` и фронтенд на `localhost:5173`. `mise daemons stop` останавливает их, `mise daemons logs` показывает вывод.
 
 ## Проверки
@@ -22,7 +23,7 @@
 
 ## Правила
 
-- Не удаляйте, не переименовывайте и не редактируйте `.github/workflows/hexlet-check.yml` — это автотесты Хекслета, они запускаются на каждый push. `.github/workflows/README.md` тоже из шаблона Хекслета: его не редактируем.
+- Не удаляйте, не переименовывайте и не редактируйте `.github/workflows/hexlet-check.yml` — это автотесты Хекслета: workflow срабатывает на каждый push, а сами тесты идут на ревью проекта (`docs/agents/hexlet.md`). `.github/workflows/README.md` тоже из шаблона Хекслета: его не редактируем.
 - Не переименовывайте репозиторий.
 - Отдельную работу ведём в git worktree. Новая ветка появляется только через `git worktree add` (с `-b` или без). Других веток не создавайте (`git branch <имя>`, `git checkout -b`, `git switch -c`) и не переключайтесь на другие (`git switch`, `git checkout <ветка>`) ни в основной рабочей копии, ни внутри worktree.
 - Точка входа для агентов — этот файл (детали в `docs/agents/`); `CLAUDE.md` не создаём.
