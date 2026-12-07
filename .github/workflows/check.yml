@@ -2,11 +2,8 @@ name: check
 
 on:
   push:
-    branches: [main]
-  pull_request:
-  schedule:
-    # Weekly, because link checks and scanners change results without a commit
-    - cron: "0 6 * * 1"
+    # Every branch; tags are left out
+    branches: ["**"]
 
 permissions: {}
 

@@ -1,4 +1,4 @@
-# 2026.11.x fails the GitHub attestation check for rumdl; CI pins the same version in check.yml
+# 2026.11.x fails the GitHub attestation check for rumdl; CI pins the same version in check.yml and audit.yml
 min_version = "2026.12.4"
 
 [tools]
@@ -28,6 +28,10 @@ run = "hk install --mise"
 description = "Run every check; CI runs exactly this"
 depends = ["deps"]
 run = "hk check --all"
+
+[tasks.audit]
+description = "Check links and known vulnerabilities; needs the network, so CI runs it weekly"
+run = "hk run audit --all"
 
 [tasks.fix]
 description = "Apply the safe autofixes"
