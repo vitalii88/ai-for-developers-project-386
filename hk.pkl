@@ -16,6 +16,13 @@ local linters = new Mapping<String, Step> {
 }
 
 hooks {
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] = new Step {
+        check = "npx --no -- commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
   ["pre-commit"] {
     steps = (linters) {
       ["betterleaks"] = (Builtins.betterleaks) { scan = "staged" }
@@ -34,6 +41,15 @@ hooks {
       }
       // Needs the network, so it runs in check (CI) and not in the git hooks
       ["lychee"] = (Builtins.lychee) { exclude = hexletFiles }
+      // commitlint exits 9 on an empty range (a push to main); a missing origin/main still fails the step
+      ["commitlint"] = new Step {
+        check =
+          """
+          set -e
+          count=$(git rev-list --count origin/main..HEAD)
+          if [ "$count" -gt 0 ]; then npx --no -- commitlint --from origin/main --to HEAD; fi
+          """
+      }
     }
   }
   ["fix"] {
