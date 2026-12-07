@@ -1,9 +1,13 @@
 amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 
+// Hexlet owns these files and forbids editing them, so text checks that we could not fix skip them
+local hexletFiles = List(".github/workflows/hexlet-check.yml", ".github/workflows/README.md")
+
 local linters = new Mapping<String, Step> {
   // hexlet-check.yml has a generator header, so jactionlint skips policy rules there (generated-files: skip-policy)
   ["jactionlint"] = Builtins.jactionlint
+  ["typos"] = (Builtins.typos) { exclude = hexletFiles }
 }
 
 hooks {
