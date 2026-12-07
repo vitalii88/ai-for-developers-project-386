@@ -63,7 +63,11 @@ hooks {
   ["pre-push"] {
     steps = (linters) {
       ...tests
-      ["betterleaks"] = (Builtins.betterleaks) { scan = "commits" }
+      ["betterleaks"] = (Builtins.betterleaks) {
+        scan = "commits"
+        // A branch deletion pushes no commits, and its all-zero to_ref makes betterleaks fail on an invalid range
+        step_condition = "!(to_ref matches '^0+$')"
+      }
     }
   }
   ["check"] {
