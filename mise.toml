@@ -1,0 +1,38 @@
+# 2026.11.x fails the GitHub attestation check for rumdl; CI pins the same version in check.yml and audit.yml
+min_version = "2026.12.4"
+
+[tools]
+betterleaks = "1.10.1"
+hk = "2.15.0"
+jactionlint = "2.7.1"
+lychee = "0.24.2"
+node = "26.14.0" # commitlint, from package-lock.json
+osv-scanner = "2.7.1"
+rumdl = "0.3.11"
+shellcheck = "0.12.0" # jactionlint runs it on `run:` scripts
+typos = "1.53.0"
+"github:agent-sh/agnix" = "0.65.1"
+
+[tasks.deps]
+description = "Install the Node tools pinned in package-lock.json"
+run = "npm ci --no-audit --no-fund --ignore-scripts"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks.setup]
+description = "Install the Node tools and the git hooks"
+depends = ["deps"]
+run = "hk install --mise"
+
+[tasks.check]
+description = "Run every check; CI runs exactly this"
+depends = ["deps"]
+run = "hk check --all"
+
+[tasks.audit]
+description = "Check links and known vulnerabilities; needs the network, so CI runs it weekly"
+run = "hk run audit --all"
+
+[tasks.fix]
+description = "Apply the safe autofixes"
+run = "hk fix --all"
