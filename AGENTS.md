@@ -7,7 +7,10 @@
 «Календарь звонков» — учебный проект Хекслета: сервис для бронирования календаря.
 Описание программы: <https://ru.hexlet.io/programs/ai-for-developers>
 
-Стек ещё не выбран; когда появится код, допишите сюда команды установки, запуска и тестов.
+- `backend/` — Go, стандартный `net/http`. Тесты — `go test`, линтер — golangci-lint.
+- `frontend/` — React, TypeScript, Vite, Mantine. Тесты — Vitest, линтеры — ESLint и `tsc`.
+- Версии всех инструментов закреплены в `mise.toml`.
+- `mise run dev` запускает в фоне (mise daemons) бэкенд на `localhost:8080` и фронтенд на `localhost:5173`. `mise daemons stop` останавливает их, `mise daemons logs` показывает вывод.
 
 ## Проверки
 

@@ -13,6 +13,35 @@ local linters = new Mapping<String, Step> {
   ["agnix"] = new Step {
     check = "agnix --strict ."
   }
+  ["golangci-lint"] = Builtins.golangci_lint
+  // node_modules is per worktree, so frontend steps wait for it and a fresh worktree installs instead of failing
+  ["deps"] = new Step {
+    check = "mise run deps"
+  }
+  ["eslint"] = (Builtins.eslint) {
+    dir = "frontend"
+    prefix = List("npx", "--no", "--")
+    depends = "deps"
+  }
+  // -b follows the project references in tsconfig.json; -p on it alone would check nothing
+  ["tsc"] = new Step {
+    dir = "frontend"
+    glob = List("**/*.ts", "**/*.tsx")
+    depends = "deps"
+    check = "npx --no -- tsc -b"
+  }
+}
+
+local tests = new Mapping<String, Step> {
+  ["go-test"] = new Step {
+    dir = "backend"
+    check = "go test ./..."
+  }
+  ["vitest"] = new Step {
+    dir = "frontend"
+    depends = "deps"
+    check = "npx --no -- vitest run"
+  }
 }
 
 hooks {
@@ -33,11 +62,13 @@ hooks {
   }
   ["pre-push"] {
     steps = (linters) {
+      ...tests
       ["betterleaks"] = (Builtins.betterleaks) { scan = "commits" }
     }
   }
   ["check"] {
     steps = (linters) {
+      ...tests
       ["betterleaks"] = Builtins.betterleaks
       ["betterleaks-history"] = new Step {
         check = "betterleaks git --redact --no-banner"
