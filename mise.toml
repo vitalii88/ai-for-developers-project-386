@@ -1,23 +1,46 @@
 # 2026.11.x fails the GitHub attestation check for rumdl; CI pins the same version in check.yml and audit.yml
 min_version = "2026.12.4"
 
+[settings]
+experimental = true # mise daemons
+
 [tools]
 betterleaks = "1.10.1"
+go = "1.27.4"
+golangci-lint = "2.15.0"
 hk = "2.15.0"
 jactionlint = "2.7.1"
 lychee = "0.24.2"
-node = "26.14.0" # commitlint, from package-lock.json
+node = "26.14.0" # commitlint and the frontend
 osv-scanner = "2.7.1"
+pitchfork = "2.37.0" # runs mise daemons
 rumdl = "0.3.11"
 shellcheck = "0.12.0" # jactionlint runs it on `run:` scripts
 typos = "1.53.0"
 "github:agent-sh/agnix" = "0.65.1"
 
 [tasks.deps]
-description = "Install the Node tools pinned in package-lock.json"
-run = "npm ci --no-audit --no-fund --ignore-scripts"
-sources = ["package.json", "package-lock.json"]
-outputs = ["node_modules/.package-lock.json"]
+description = "Install the Node packages pinned in package-lock.json (root tools and frontend)"
+run = [
+  "npm ci --no-audit --no-fund --ignore-scripts",
+  "npm ci --no-audit --no-fund --ignore-scripts --prefix frontend",
+]
+sources = ["package.json", "package-lock.json", "frontend/package.json", "frontend/package-lock.json"]
+outputs = ["node_modules/.package-lock.json", "frontend/node_modules/.package-lock.json"]
+
+[daemons.backend]
+run = "cd backend && exec go run ."
+ready_port = 8080
+
+[daemons.frontend]
+run = "cd frontend && exec npx --no -- vite --port 5173 --strictPort"
+# Vite may listen on ::1 only, which ready_port does not see; an HTTP request to localhost does
+ready_cmd = "curl -sf -o /dev/null http://localhost:5173/"
+
+[tasks.dev]
+description = "Start the backend (:8080) and frontend (:5173) in the background; mise daemons stop stops them"
+depends = ["deps"]
+run = "mise daemons start"
 
 [tasks.setup]
 description = "Install the Node tools and the git hooks"
