@@ -8,13 +8,22 @@ local linters = new Mapping<String, Step> {
 
 hooks {
   ["pre-commit"] {
-    steps = linters
+    steps = (linters) {
+      ["betterleaks"] = (Builtins.betterleaks) { scan = "staged" }
+    }
   }
   ["pre-push"] {
-    steps = linters
+    steps = (linters) {
+      ["betterleaks"] = (Builtins.betterleaks) { scan = "commits" }
+    }
   }
   ["check"] {
-    steps = linters
+    steps = (linters) {
+      ["betterleaks"] = Builtins.betterleaks
+      ["betterleaks-history"] = new Step {
+        check = "betterleaks git --redact --no-banner"
+      }
+    }
   }
   ["fix"] {
     fix = true
