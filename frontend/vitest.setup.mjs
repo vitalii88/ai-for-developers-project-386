@@ -1,6 +1,10 @@
-// jsdom lacks these browser APIs and Mantine needs them (https://mantine.dev/guides/vitest/)
-import { vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 
+// Testing Library cleans up by itself only when Vitest globals are on; they are off here
+afterEach(cleanup);
+
+// jsdom lacks these browser APIs and Mantine needs them (https://mantine.dev/guides/vitest/)
 const { getComputedStyle } = window;
 window.getComputedStyle = (elt) => getComputedStyle(elt);
 window.HTMLElement.prototype.scrollIntoView = () => {};
