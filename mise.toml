@@ -1,7 +1,11 @@
+# 2026.11.x fails the GitHub attestation check for rumdl; CI pins the same version in check.yml
+min_version = "2026.12.4"
+
 [tools]
 betterleaks = "1.10.1"
 hk = "2.15.0"
 jactionlint = "2.7.1"
+rumdl = "0.3.11"
 shellcheck = "0.12.0" # jactionlint runs it on `run:` scripts
 typos = "1.53.0"
 

@@ -8,6 +8,7 @@ local linters = new Mapping<String, Step> {
   // hexlet-check.yml has a generator header, so jactionlint skips policy rules there (generated-files: skip-policy)
   ["jactionlint"] = Builtins.jactionlint
   ["typos"] = (Builtins.typos) { exclude = hexletFiles }
+  ["rumdl"] = (Builtins.rumdl) { exclude = hexletFiles }
 }
 
 hooks {
