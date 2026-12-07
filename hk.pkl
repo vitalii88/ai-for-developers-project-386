@@ -39,8 +39,9 @@ hooks {
       ["betterleaks-history"] = new Step {
         check = "betterleaks git --redact --no-banner"
       }
-      // Needs the network, so it runs in check (CI) and not in the git hooks
+      // These two need the network, so they run in check (CI and its weekly schedule) and not in the git hooks
       ["lychee"] = (Builtins.lychee) { exclude = hexletFiles }
+      ["osv-scanner"] = Builtins.osv_scanner
       // commitlint exits 9 on an empty range (a push to main); a missing origin/main still fails the step
       ["commitlint"] = new Step {
         check =
