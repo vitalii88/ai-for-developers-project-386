@@ -10,7 +10,7 @@
 - `backend/` — Go, стандартный `net/http`. Тесты — `go test`, линтер — golangci-lint.
 - `frontend/` — React, TypeScript, Vite, Mantine. Тесты — Vitest, линтеры — ESLint и `tsc`.
 - Версии всех инструментов закреплены в `mise.toml`.
-- `mise run dev` запускает в фоне (mise daemons) бэкенд на <http://localhost:8080> и фронтенд на <http://localhost:5173>. `mise daemons stop` останавливает их, `mise daemons logs` показывает вывод.
+- `mise run dev` запускает в фоне (mise daemons) бэкенд на `localhost:8080` и фронтенд на `localhost:5173`. `mise daemons stop` останавливает их, `mise daemons logs` показывает вывод.
 
 ## Проверки
 

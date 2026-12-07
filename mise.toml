@@ -35,7 +35,7 @@ ready_port = 8080
 [daemons.frontend]
 run = "cd frontend && exec npx --no -- vite --port 5173 --strictPort"
 # Vite may listen on ::1 only, which ready_port does not see; an HTTP request to localhost does
-ready_cmd = "curl -sf -o /dev/null http://localhost:5173/"
+ready_cmd = "curl -sf -o /dev/null localhost:5173"
 
 [tasks.dev]
 description = "Start the backend (:8080) and frontend (:5173) in the background; mise daemons stop stops them"
