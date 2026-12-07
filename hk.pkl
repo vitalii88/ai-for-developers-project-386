@@ -9,6 +9,10 @@ local linters = new Mapping<String, Step> {
   ["jactionlint"] = Builtins.jactionlint
   ["typos"] = (Builtins.typos) { exclude = hexletFiles }
   ["rumdl"] = (Builtins.rumdl) { exclude = hexletFiles }
+  // Whole project, because rules span files (imports in AGENTS.md); --strict makes warnings fail
+  ["agnix"] = new Step {
+    check = "agnix --strict ."
+  }
 }
 
 hooks {
