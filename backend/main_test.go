@@ -9,7 +9,7 @@ import (
 func TestHealthRespondsOK(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	newServer().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	newRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /health: status %d, want %d", rec.Code, http.StatusOK)

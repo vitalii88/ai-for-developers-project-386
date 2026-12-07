@@ -5,7 +5,9 @@ import (
 	"net/http"
 )
 
-func newServer() http.Handler {
+const addr = ":8080"
+
+func newRouter() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))
@@ -14,6 +16,6 @@ func newServer() http.Handler {
 }
 
 func main() {
-	log.Println("backend listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", newServer()))
+	log.Println("backend listening on", addr)
+	log.Fatal(http.ListenAndServe(addr, newRouter()))
 }
