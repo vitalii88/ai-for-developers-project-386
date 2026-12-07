@@ -28,6 +28,8 @@ hooks {
       ["betterleaks-history"] = new Step {
         check = "betterleaks git --redact --no-banner"
       }
+      // Needs the network, so it runs in check (CI) and not in the git hooks
+      ["lychee"] = (Builtins.lychee) { exclude = hexletFiles }
     }
   }
   ["fix"] {
