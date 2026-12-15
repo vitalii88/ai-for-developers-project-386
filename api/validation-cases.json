@@ -128,6 +128,7 @@
     { "form": "booking", "field": "comment", "value": " \n ", "result": "ok" },
     { "form": "booking", "field": "comment", "value": "Первая строка\nвторая строка", "result": "ok" },
     { "form": "booking", "field": "comment", "value": "я", "repeat": 500, "result": "ok" },
-    { "form": "booking", "field": "comment", "value": "я", "repeat": 501, "result": "Комментарий — до 500 символов" }
+    { "form": "booking", "field": "comment", "value": "я", "repeat": 501, "result": "Комментарий — до 500 символов" },
+    { "form": "booking", "field": "comment", "value": "😀", "repeat": 500, "result": "ok" }
   ]
 }

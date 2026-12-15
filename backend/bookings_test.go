@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
@@ -143,7 +144,7 @@ func TestStartThatGivesNoSlotIsSlotUnavailable(t *testing.T) {
 		"a slot that starts now":               `"start": "2026-12-14T08:00:00-05:00",`,
 		"a start off the 30-minute step":       `"start": "2026-12-14T10:15:00-05:00",`,
 		"a start with seconds":                 `"start": "2026-12-14T10:00:30-05:00",`,
-		"a start before the working hours":     `"start": "2026-12-14T02:30:00-05:00",`,
+		"a start before the working hours":     `"start": "2026-12-15T02:30:00-05:00",`,
 		"a slot that ends after working hours": `"start": "2026-12-14T17:30:00-05:00",`,
 		"a day off":                            `"start": "2026-12-19T10:00:00-05:00",`,
 		"a day after the window":               `"start": "2026-12-28T10:00:00-05:00",`,
@@ -217,8 +218,7 @@ func tryBooking(srv *httptest.Server, eventTypeID, start string) (int, string, e
 	return resp.StatusCode, string(body), err
 }
 
-// The rule of busy time, booking after booking. The second order catches a check that only asks whether the new
-// start falls inside an existing booking.
+// The second order catches a check that only asks whether the new start falls inside an existing booking
 func TestOverlappingBookingIsAConflictAndTouchingIsNot(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -277,7 +277,21 @@ func TestSimultaneousOverlappingBookingsLetExactlyOneThrough(t *testing.T) {
 					answers <- answer{status, body, err}
 				})
 			}
+			// Hold the one connection until every request waits for it, so they all reach the database together
+			conn, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			waits := db.Stats().WaitCount
 			close(signal)
+			for deadline := time.Now().Add(5 * time.Second); db.Stats().WaitCount < waits+int64(len(tc.attempts)); {
+				if time.Now().After(deadline) {
+					_ = conn.Close()
+					t.Fatalf("%d of %d requests wait for the database", db.Stats().WaitCount-waits, len(tc.attempts))
+				}
+				time.Sleep(time.Millisecond)
+			}
+			_ = conn.Close()
 			wg.Wait()
 			close(answers)
 

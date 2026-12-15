@@ -623,8 +623,7 @@ test.each([
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
 })
 
-// Answers the booking page of intro-call: the type, its window (days, then daysAfter once a POST succeeds) and the
-// POST with post(body). Returns the requests it was asked, as "METHOD path".
+// Answers intro-call's page and its POST by post(body); a success switches the window to daysAfter. Logs "METHOD path".
 function serveBookingForm(post: (body: BookingInput) => Response | Promise<Response>, daysAfter = window14) {
   const requests: string[] = []
   let days = window14
@@ -797,4 +796,22 @@ test.each([
   expect(fieldValue('Email')).toBe('anna@example.com')
   expect(button(lateSlot).getAttribute('aria-pressed')).toBe('true')
   expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(1)
+})
+
+test.each([
+  ['conflict', 409],
+  ['slot_unavailable', 422],
+])('a %s answer is not a failed send: the form keeps its input without the alert', async (code, status) => {
+  serveBookingForm(() => Response.json({ code, message: 'Слот недоступен' } satisfies ApiError, { status }))
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+  const send = button('Записаться')
+
+  fireEvent.click(send)
+
+  expect(send.disabled).toBe(true)
+  await waitFor(() => expect(send.disabled).toBe(false))
+  expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Email')).toBe('anna@example.com')
 })
