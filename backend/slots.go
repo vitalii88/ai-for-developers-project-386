@@ -32,7 +32,6 @@ func (a interval) overlaps(b interval) bool {
 	return a.start.Before(b.end) && b.start.Before(a.end)
 }
 
-// The owner's 14 days; a slot that starts by now is left out, one that overlaps a booking of any type is busy
 func bookingWindow(w api.WorkingTime, eventType api.EventType, bookings []interval, now time.Time) []api.Day {
 	from, to, length := minuteOfDay(w.From), minuteOfDay(w.To), int(eventType.DurationMinutes)
 	y, m, d := now.In(ownerLocation).Date()

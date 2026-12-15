@@ -141,7 +141,7 @@ func loadBookedTime(ctx context.Context, q querier, now time.Time) ([]interval, 
 	return booked, rows.Err()
 }
 
-// The same bookings as loadBookedTime, ending after now, with their types
+// end_time > now, as in loadBookedTime: a booking under way still takes its time, so it is still upcoming
 func loadUpcomingBookings(ctx context.Context, q querier, now time.Time) ([]api.Booking, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT b.start_time, b.end_time, b.name, b.email, b.comment, t.id, t.title, t.description, t.duration_minutes
