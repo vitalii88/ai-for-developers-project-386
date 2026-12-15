@@ -2,7 +2,8 @@ import { Anchor, Center, Loader } from '@mantine/core'
 import { Link, type RouteObject } from 'react-router'
 import AdminEventTypesPage from './AdminEventTypesPage'
 import AdminLayout from './AdminLayout'
-import { createEventType, listEventTypes } from './client'
+import AdminWorkingTimePage from './AdminWorkingTimePage'
+import { createEventType, getWorkingTime, listEventTypes, updateWorkingTime } from './client'
 import EventTypesPage from './EventTypesPage'
 import { send } from './form'
 import HomePage from './HomePage'
@@ -40,7 +41,12 @@ export const routes: RouteObject[] = [
                 action: async ({ request }) => send(async () => createEventType({ body: await request.json() })),
                 Component: AdminEventTypesPage,
               },
-              { path: 'working-time', element: <MainHeading>Рабочее время</MainHeading> },
+              {
+                path: 'working-time',
+                loader: async () => (await getWorkingTime({ throwOnError: true })).data,
+                action: async ({ request }) => send(async () => updateWorkingTime({ body: await request.json() })),
+                Component: AdminWorkingTimePage,
+              },
             ],
           },
           {

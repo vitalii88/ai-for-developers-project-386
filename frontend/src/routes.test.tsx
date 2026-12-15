@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { expect, test } from 'vitest'
-import type { ApiError, EventType } from './client'
+import type { ApiError, EventType, WorkingTime, WorkingTimeInput } from './client'
 import { client } from './client/client.gen'
 import { routes } from './routes'
 
@@ -13,6 +13,21 @@ function renderAt(path: string) {
 // The generated client gets this response instead of the network; the SDK and loaders run for real
 function respond(status: number, body: EventType[] | ApiError) {
   client.setConfig({ fetch: async () => Response.json(body, { status }) })
+}
+
+const workingTime: WorkingTime = {
+  days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+  from: '09:00',
+  to: '18:00',
+  timeZone: 'America/New_York',
+}
+
+// Answers the read of any page: the working time on its address, an empty list on the others
+function respondToReads() {
+  client.setConfig({
+    fetch: async (request) =>
+      Response.json(new URL((request as Request).url).pathname === '/api/working-time' ? workingTime : []),
+  })
 }
 
 const introCall: EventType = {
@@ -76,7 +91,7 @@ test('the admin link opens the upcoming bookings', async () => {
 })
 
 test('the admin row marks the current page and leads to the other admin pages', async () => {
-  respond(200, [])
+  respondToReads()
   renderAt('/admin/event-types')
 
   await screen.findByRole('heading', { level: 1, name: 'Типы событий' })
@@ -108,7 +123,7 @@ test.each([
   ['/admin/working-time', 'Рабочее время — Запись на звонок'],
   ['/no-such-page', 'Страница не найдена — Запись на звонок'],
 ])('%s has one main heading, and the tab is named after it', async (path, title) => {
-  respond(200, [])
+  respondToReads()
   renderAt(path)
 
   expect(await screen.findAllByRole('heading', { level: 1 })).toHaveLength(1)
@@ -326,4 +341,140 @@ test('a created type is announced by its saved title, joins the list, and the fo
   for (const label of ['ID', 'Название', 'Описание', 'Длительность, мин']) expect(fieldValue(label)).toBe('')
   // The send ended where it started: on the button
   expect(button.matches(':focus')).toBe(true)
+})
+
+const dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const toError = 'Время позже начала, до 24:00 с шагом 30 минут'
+
+// Answers the working time page: GET with the saved working time, PUT with put(body), which a success saves.
+// Returns the methods it was asked with.
+function serveWorkingTime(put: (body: WorkingTimeInput) => Response) {
+  const methods: string[] = []
+  let saved = workingTime
+  client.setConfig({
+    fetch: async (request) => {
+      const { method } = request as Request
+      methods.push(method)
+      if (method !== 'PUT') return Response.json(saved)
+      const response = put(await (request as Request).json())
+      if (response.ok) saved = await response.clone().json()
+      return response
+    },
+  })
+  return methods
+}
+
+async function openWorkingTime() {
+  renderAt('/admin/working-time')
+  await screen.findByRole('heading', { level: 1, name: 'Рабочее время' })
+}
+
+const dayBoxes = () =>
+  within(screen.getByRole('group', { name: 'Рабочие дни' })).getAllByRole('checkbox') as HTMLInputElement[]
+const checkedDays = () => dayBoxes().filter((box) => box.checked).map((box) => box.labels?.[0]?.textContent)
+const hours = (label: string) => (screen.getByRole('combobox', { name: label }) as HTMLInputElement).value
+
+// A click opens a Select's options. jsdom gives every element a zero size, so Mantine hides the open dropdown
+// as detached from its field: the options are in the page, but only hidden: true finds them.
+function openOptions(label: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: label }))
+  return within(screen.getByRole('listbox', { name: label, hidden: true }))
+}
+
+function choose(label: string, option: string) {
+  fireEvent.click(openOptions(label).getByRole('option', { name: option, hidden: true }))
+}
+
+test('the working time page shows the saved days, the hours with a 30-minute step and the time zone from the server', async () => {
+  client.setConfig({
+    fetch: async () =>
+      Response.json({ days: ['mon', 'sun'], from: '03:00', to: '24:00', timeZone: 'Europe/Kyiv' } satisfies WorkingTime),
+  })
+  await openWorkingTime()
+
+  expect(dayBoxes().map((box) => box.labels?.[0]?.textContent)).toEqual(dayLabels)
+  expect(checkedDays()).toEqual(['Пн', 'Вс'])
+  expect([hours('От'), hours('До')]).toEqual(['03:00', '24:00'])
+  screen.getByText('Часовой пояс: Europe/Kyiv')
+
+  const options = (label: string) =>
+    openOptions(label)
+      .getAllByRole('option', { hidden: true })
+      .map((option) => option.textContent)
+  const from = options('От')
+  expect([from.length, from[0], from[1], from.at(-1)]).toEqual([42, '03:00', '03:30', '23:30'])
+  const to = options('До')
+  expect([to.length, to[0], to.at(-1)]).toEqual([42, '03:30', '24:00'])
+})
+
+test('the working time form checks the days and the hours on submit, sends nothing while they are wrong, and updates the errors as the owner fixes them', async () => {
+  const methods = serveWorkingTime(() => Response.json(workingTime))
+  await openWorkingTime()
+
+  for (const box of dayBoxes().filter((box) => box.checked)) fireEvent.click(box)
+  choose('До', '09:00')
+  expect(screen.queryByText(toError)).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+  screen.getByRole('group', { name: 'Рабочие дни', description: 'Выберите хотя бы один день' })
+  screen.getByRole('combobox', { name: 'До', description: toError })
+  expect(methods).toEqual(['GET'])
+
+  choose('До', '09:30')
+  expect(screen.queryByText(toError)).toBeNull()
+  screen.getByText('Выберите хотя бы один день')
+  expect(checkedDays()).toEqual([])
+})
+
+test('a saved working time stays on the form as the server saved it', async () => {
+  const sent: WorkingTimeInput[] = []
+  const methods = serveWorkingTime((body) => {
+    sent.push(body)
+    return Response.json({ days: ['mon', 'sat'], from: body.from, to: body.to, timeZone: 'America/New_York' } satisfies WorkingTime)
+  })
+  await openWorkingTime()
+
+  for (const label of ['Вт', 'Ср', 'Чт', 'Пт', 'Сб']) fireEvent.click(screen.getByRole('checkbox', { name: label }))
+  choose('От', '10:00')
+  choose('До', '24:00')
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+  await waitFor(() => expect(methods).toEqual(['GET', 'PUT', 'GET']))
+  expect(sent).toEqual([{ days: ['mon', 'sat'], from: '10:00', to: '24:00' }])
+  expect(checkedDays()).toEqual(['Пн', 'Сб'])
+  expect([hours('От'), hours('До')]).toEqual(['10:00', '24:00'])
+})
+
+test('a field error from the server shows under its field until the owner changes it', async () => {
+  serveWorkingTime(() =>
+    Response.json(
+      { code: 'validation_failed', message: 'Проверьте поля', fields: { to: toError } } satisfies ApiError,
+      { status: 422 },
+    ),
+  )
+  await openWorkingTime()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+  await screen.findByRole('combobox', { name: 'До', description: toError })
+  expect(checkedDays()).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт'])
+
+  choose('До', '18:30')
+  expect(screen.queryByText(toError)).toBeNull()
+})
+
+test('when the server fails, the working time form stays with its input and asks to try again', async () => {
+  const methods = serveWorkingTime(() =>
+    Response.json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' } satisfies ApiError, { status: 500 }),
+  )
+  await openWorkingTime()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Сб' }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Не удалось отправить. Попробуйте ещё раз.')
+  expect(checkedDays()).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'])
+  // A failed send does not read the page again: a failing read would replace the form with the load error
+  expect(methods).toEqual(['GET', 'PUT'])
 })
