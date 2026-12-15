@@ -1,4 +1,4 @@
-import type { EventType, WorkingTimeInput } from './client'
+import type { BookingInput, EventType, WorkingTimeInput } from './client'
 
 // The rules and texts match backend/validate.go; api/validation-cases.json holds the cases both pass
 
@@ -46,6 +46,31 @@ export function validateWorkingTime(values: WorkingTimeInput): FieldErrors<Worki
   // A wrong from has its own error, so to is not compared with it
   if (!/^(([01][0-9]|2[0-3]):[03]0|24:00)$/.test(values.to) || (fromOk && values.to <= values.from)) {
     errors.to = 'Время позже начала, до 24:00 с шагом 30 минут'
+  }
+  return errors
+}
+
+// What the booking form holds: the chosen slot's start and the guest's fields, an empty comment for none
+export type BookingValues = Required<BookingInput>
+
+// The browser's (WHATWG) email rule, with at least two domain labels
+const email =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/
+
+// Whether start gives a slot needs the server, which answers slot_unavailable
+export function validateBooking(values: BookingValues): FieldErrors<BookingValues> {
+  const errors: FieldErrors<BookingValues> = {}
+  if (!textFits(values.name.trim(), 100)) {
+    errors.name = 'Введите имя, до 100 символов'
+  }
+  // The pattern takes only ASCII, so .length counts its characters
+  const address = values.email.trim()
+  if (address.length > 254 || !email.test(address)) {
+    errors.email = 'Введите email вида name@example.com'
+  }
+  // Empty is no comment
+  if ([...values.comment.trim()].length > 500) {
+    errors.comment = 'Комментарий — до 500 символов'
   }
   return errors
 }

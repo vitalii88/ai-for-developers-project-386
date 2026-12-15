@@ -30,6 +30,14 @@ var validators = map[string]func(body []byte) (map[string]string, error){
 		_, fields := validateWorkingTime(w)
 		return fields, nil
 	},
+	"booking": func(body []byte) (map[string]string, error) {
+		var b api.BookingInput
+		if err := json.Unmarshal(body, &b); err != nil {
+			return nil, err
+		}
+		_, fields := validateBooking(b)
+		return fields, nil
+	},
 }
 
 // The frontend runs the same table against its own validation, so the rules and texts cannot drift apart

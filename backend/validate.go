@@ -55,6 +55,36 @@ func validateEventType(t api.EventType) (api.EventType, map[string]string) {
 	return t, fields
 }
 
+// validateBooking returns b with its fields trimmed, an empty comment as none, and the field errors, empty when
+// b is valid. Whether start gives a slot needs the database, so the handler checks it.
+func validateBooking(b api.BookingInput) (api.BookingInput, map[string]string) {
+	b.Name = trim(b.Name)
+	b.Email = trim(b.Email)
+	if b.Comment != nil {
+		comment := trim(*b.Comment)
+		b.Comment = &comment
+		if comment == "" {
+			b.Comment = nil
+		}
+	}
+
+	fields := map[string]string{}
+	if !textFits(b.Name, 100) {
+		fields["name"] = "Введите имя, до 100 символов"
+	}
+	// The pattern takes only ASCII, so its length in bytes is its length in characters
+	if len(b.Email) > 254 || !email.MatchString(b.Email) {
+		fields["email"] = "Введите email вида name@example.com"
+	}
+	if b.Comment != nil && !textFits(*b.Comment, 500) {
+		fields["comment"] = "Комментарий — до 500 символов"
+	}
+	return b, fields
+}
+
+// The browser's (WHATWG) email rule, with at least two domain labels; a backtick is in it, so it is not a raw string
+var email = regexp.MustCompile("^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
+
 var (
 	weekdays = []api.Weekday{api.Mon, api.Tue, api.Wed, api.Thu, api.Fri, api.Sat, api.Sun}
 	// HH:MM on :00 or :30; 24:00, the end of the day, only as the end

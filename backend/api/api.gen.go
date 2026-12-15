@@ -58,6 +58,30 @@ type ApiError struct {
 	Message string             `json:"message"`
 }
 
+// Booking Запись: слот, занятый гостем. Время — в поясе владельца.
+type Booking struct {
+	// Comment Нет комментария — нет поля.
+	Comment   *string   `json:"comment,omitempty"`
+	Email     string    `json:"email"`
+	End       time.Time `json:"end"`
+	EventType EventType `json:"eventType"`
+	Name      string    `json:"name"`
+	Start     time.Time `json:"start"`
+}
+
+// BookingInput Данные гостя и выбранный слот. Пробелы по краям полей обрезаются, длина считается после обрезки.
+type BookingInput struct {
+	// Comment Пустой или из одних пробелов считается отсутствующим.
+	Comment *string `json:"comment,omitempty"`
+
+	// Email Домен не меньше чем из двух частей; кириллица не принимается, регистр сохраняется.
+	Email string `json:"email"`
+	Name  string `json:"name"`
+
+	// Start Начало слота из окна записи, с любой поправкой RFC 3339. Не начало слота — code slot_unavailable.
+	Start time.Time `json:"start"`
+}
+
 // Day День окна записи по дате владельца. У нерабочего дня slots пуст.
 type Day struct {
 	Date openapi_types.Date `json:"date"`
@@ -121,6 +145,9 @@ type WorkingTimeInput struct {
 // CreateEventTypeJSONRequestBody defines body for CreateEventType for application/json ContentType.
 type CreateEventTypeJSONRequestBody = EventType
 
+// CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
+type CreateBookingJSONRequestBody = BookingInput
+
 // UpdateWorkingTimeJSONRequestBody defines body for UpdateWorkingTime for application/json ContentType.
 type UpdateWorkingTimeJSONRequestBody = WorkingTimeInput
 
@@ -135,6 +162,9 @@ type ServerInterface interface {
 
 	// (GET /api/event-types/{id})
 	GetEventType(w http.ResponseWriter, r *http.Request, id string)
+
+	// (POST /api/event-types/{id}/bookings)
+	CreateBooking(w http.ResponseWriter, r *http.Request, id string)
 
 	// (GET /api/event-types/{id}/slots)
 	ListSlots(w http.ResponseWriter, r *http.Request, id string)
@@ -200,6 +230,32 @@ func (siw *ServerInterfaceWrapper) GetEventType(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEventType(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBooking operation middleware
+func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBooking(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -386,6 +442,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types", wrapper.ListEventTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/event-types", wrapper.CreateEventType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types/{id}", wrapper.GetEventType)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/event-types/{id}/bookings", wrapper.CreateBooking)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types/{id}/slots", wrapper.ListSlots)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/working-time", wrapper.GetWorkingTime)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/working-time", wrapper.UpdateWorkingTime)
@@ -496,6 +553,85 @@ func (response GetEventType404JSONResponse) VisitGetEventTypeResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBookingRequestObject struct {
+	Id   string `json:"id"`
+	Body *CreateBookingJSONRequestBody
+}
+
+type CreateBookingResponseObject interface {
+	VisitCreateBookingResponse(w http.ResponseWriter) error
+}
+
+type CreateBooking201JSONResponse Booking
+
+func (response CreateBooking201JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBooking400JSONResponse ApiError
+
+func (response CreateBooking400JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBooking404JSONResponse ApiError
+
+func (response CreateBooking404JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBooking409JSONResponse ApiError
+
+func (response CreateBooking409JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBooking422JSONResponse ApiError
+
+func (response CreateBooking422JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -618,6 +754,9 @@ type StrictServerInterface interface {
 
 	// (GET /api/event-types/{id})
 	GetEventType(ctx context.Context, request GetEventTypeRequestObject) (GetEventTypeResponseObject, error)
+
+	// (POST /api/event-types/{id}/bookings)
+	CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error)
 
 	// (GET /api/event-types/{id}/slots)
 	ListSlots(ctx context.Context, request ListSlotsRequestObject) (ListSlotsResponseObject, error)
@@ -745,6 +884,39 @@ func (sh *strictHandler) GetEventType(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventTypeResponseObject); ok {
 		if err := validResponse.VisitGetEventTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBooking operation middleware
+func (sh *strictHandler) CreateBooking(w http.ResponseWriter, r *http.Request, id string) {
+	var request CreateBookingRequestObject
+
+	request.Id = id
+
+	var body CreateBookingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBooking(ctx, request.(CreateBookingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBooking")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBookingResponseObject); ok {
+		if err := validResponse.VisitCreateBookingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

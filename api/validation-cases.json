@@ -11,6 +11,11 @@
       "days": ["mon", "tue", "wed", "thu", "fri"],
       "from": "09:00",
       "to": "18:00"
+    },
+    "booking": {
+      "name": "Анна",
+      "email": "anna@example.com",
+      "comment": ""
     }
   },
   "cases": [
@@ -82,6 +87,47 @@
     { "form": "workingTime", "field": "to", "value": "", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
     { "form": "workingTime", "field": "to", "value": "01:00", "with": { "from": "02:00" }, "result": "ok" },
     { "form": "workingTime", "field": "to", "value": "09:00", "with": { "from": "09:15" }, "result": "ok" },
-    { "form": "workingTime", "field": "to", "value": "24:30", "with": { "from": "02:00" }, "result": "Время позже начала, до 24:00 с шагом 30 минут" }
+    { "form": "workingTime", "field": "to", "value": "24:30", "with": { "from": "02:00" }, "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+
+    { "form": "booking", "field": "name", "value": "Я", "result": "ok" },
+    { "form": "booking", "field": "name", "value": "  Анна Смит  ", "result": "ok" },
+    { "form": "booking", "field": "name", "value": "я", "repeat": 100, "result": "ok" },
+    { "form": "booking", "field": "name", "value": "я", "repeat": 101, "result": "Введите имя, до 100 символов" },
+    { "form": "booking", "field": "name", "value": "😀", "repeat": 100, "result": "ok" },
+    { "form": "booking", "field": "name", "value": "", "result": "Введите имя, до 100 символов" },
+    { "form": "booking", "field": "name", "value": " \t ", "result": "Введите имя, до 100 символов" },
+
+    { "form": "booking", "field": "email", "value": "anna@example.com", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "Anna.Smith+call@Mail.Example.co", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "  anna@example.com  ", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "a.!#$%&'*+/=?^_`{|}~-@example.com", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "anna@a.b", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "anna@mail-1.example.com", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "anna@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "anna@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com", "result": "ok" },
+    { "form": "booking", "field": "email", "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "   ", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@localhost", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "an@na@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "an na@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "анна@example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@пример.рф", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@-example.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@example-.com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@example..com", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@example.com.", "result": "Введите email вида name@example.com" },
+    { "form": "booking", "field": "email", "value": "anna@exa_mple.com", "result": "Введите email вида name@example.com" },
+
+    { "form": "booking", "field": "comment", "value": "", "result": "ok" },
+    { "form": "booking", "field": "comment", "value": " \n ", "result": "ok" },
+    { "form": "booking", "field": "comment", "value": "Первая строка\nвторая строка", "result": "ok" },
+    { "form": "booking", "field": "comment", "value": "я", "repeat": 500, "result": "ok" },
+    { "form": "booking", "field": "comment", "value": "я", "repeat": 501, "result": "Комментарий — до 500 символов" }
   ]
 }

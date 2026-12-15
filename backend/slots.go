@@ -24,8 +24,14 @@ var ownerLocation = func() *time.Location {
 	return loc
 }()
 
-// interval is a booked span of time, end not included
+// interval is a span of time, end not included
 type interval struct{ start, end time.Time }
+
+// overlaps is the one rule of busy time: a slot overlapping a booking is busy, a booking overlapping another is a
+// conflict, for bookings of any type. Intervals that only touch do not overlap.
+func (a interval) overlaps(b interval) bool {
+	return a.start.Before(b.end) && b.start.Before(a.end)
+}
 
 // bookingWindow lays out the 14 days of the booking window with the slots of eventType, in the owner's time zone.
 // Starts go from the start of the working hours by startStep; the last slot ends no later than their end, and slots
@@ -48,7 +54,7 @@ func bookingWindow(w api.WorkingTime, eventType api.EventType, bookings []interv
 			if !s.Start.After(now) {
 				continue
 			}
-			s.Free = !slices.ContainsFunc(bookings, func(b interval) bool { return b.start.Before(s.End) && s.Start.Before(b.end) })
+			s.Free = !slices.ContainsFunc(bookings, interval{s.Start, s.End}.overlaps)
 			days[i].Slots = append(days[i].Slots, s)
 		}
 	}

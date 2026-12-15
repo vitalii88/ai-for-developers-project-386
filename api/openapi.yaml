@@ -36,7 +36,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '422':
-          description: 'Ошибки полей: code validation_failed, все поля разом в fields.'
+          description: 'Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.'
           content:
             application/json:
               schema:
@@ -69,6 +69,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/event-types/{id}/bookings:
+    post:
+      operationId: createBooking
+      description: Записывает гостя на слот типа события. Пересечение с записью любого типа — conflict; начало не из окна записи — slot_unavailable.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: 'Тело не JSON или у поля неверный тип: code bad_request.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'Тип события с таким id не найден: code not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 'Слот пересекается с записью любого типа: code conflict.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
   /api/event-types/{id}/slots:
     get:
       operationId: listSlots
@@ -123,7 +170,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '422':
-          description: 'Ошибки полей: code validation_failed, все поля разом в fields.'
+          description: 'Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.'
           content:
             application/json:
               schema:
@@ -152,6 +199,56 @@ components:
             type: string
           description: 'Только у validation_failed: имя поля JSON → текст ошибки.'
       description: Ошибка API. Клиент выбирает ветку по code, message — для тех, кто вызывает API напрямую.
+    Booking:
+      type: object
+      required:
+        - start
+        - end
+        - eventType
+        - name
+        - email
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        eventType:
+          $ref: '#/components/schemas/EventType'
+        name:
+          type: string
+        email:
+          type: string
+        comment:
+          type: string
+          description: Нет комментария — нет поля.
+      description: 'Запись: слот, занятый гостем. Время — в поясе владельца.'
+    BookingInput:
+      type: object
+      required:
+        - start
+        - name
+        - email
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Начало слота из окна записи, с любой поправкой RFC 3339. Не начало слота — code slot_unavailable.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          maxLength: 254
+          pattern: ^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$
+          description: Домен не меньше чем из двух частей; кириллица не принимается, регистр сохраняется.
+        comment:
+          type: string
+          maxLength: 500
+          description: Пустой или из одних пробелов считается отсутствующим.
+      description: Данные гостя и выбранный слот. Пробелы по краям полей обрезаются, длина считается после обрезки.
     Day:
       type: object
       required:
