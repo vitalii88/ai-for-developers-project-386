@@ -11,7 +11,7 @@ function renderAt(path: string) {
 }
 
 // The generated client gets this response instead of the network; the SDK and loaders run for real
-function respond(status: number, body: EventType[] | ApiError) {
+function respond(status: number, body: EventType[] | Booking[] | ApiError) {
   client.setConfig({ fetch: async () => Response.json(body, { status }) })
 }
 
@@ -56,6 +56,7 @@ test('home page shows the service, its pitch and why it is convenient', () => {
 })
 
 test('the logo leads home, and the tab is named after the service again', async () => {
+  respond(200, [])
   renderAt('/admin')
 
   fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Запись на звонок' }))
@@ -83,6 +84,7 @@ test('the header button opens the booking page', async () => {
 })
 
 test('the admin link opens the upcoming bookings', async () => {
+  respond(200, [])
   renderAt('/')
 
   fireEvent.click(screen.getByRole('link', { name: 'Админка' }))
@@ -107,10 +109,11 @@ test('the admin row marks the current page and leads to the other admin pages', 
   await screen.findByRole('heading', { level: 1, name: 'Рабочее время' })
 })
 
-test('the admin row marks the upcoming bookings as current on /admin/ with a trailing slash', () => {
+test('the admin row marks the upcoming bookings as current on /admin/ with a trailing slash', async () => {
+  respond(200, [])
   renderAt('/admin/')
 
-  within(screen.getByRole('navigation', { name: 'Админка' })).getByRole('link', {
+  within(await screen.findByRole('navigation', { name: 'Админка' })).getByRole('link', {
     name: 'Предстоящие записи',
     current: 'page',
   })
@@ -131,6 +134,7 @@ test.each([
 })
 
 test('a navigation moves the focus to the new main heading, the first load does not', async () => {
+  respond(200, [])
   renderAt('/')
   expect(screen.getByRole('heading', { level: 1, name: 'Запись на звонок' }).matches(':focus')).toBe(false)
 
@@ -822,4 +826,37 @@ test.each([
   expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
   expect(fieldValue('Имя')).toBe('Анна')
   expect(fieldValue('Email')).toBe('anna@example.com')
+})
+
+test('with no upcoming bookings, the admin home says so', async () => {
+  respond(200, [])
+  renderAt('/admin')
+
+  await screen.findByText('Предстоящих записей нет.')
+  screen.getByText('Время указано по Нью-Йорку')
+})
+
+test('an upcoming booking card shows the type, the New York date and time, the guest and the comment; without a comment, no row', async () => {
+  const later: Booking = {
+    start: '2026-12-15T09:00:00-05:00',
+    end: '2026-12-15T10:30:00-05:00',
+    eventType: deepDive,
+    name: 'Борис',
+    email: 'boris@example.com',
+  }
+  respond(200, [{ ...booked, comment: 'Обсудить\nпроект.' }, later])
+  renderAt('/admin')
+
+  const cards = await screen.findAllByRole('listitem')
+  // In the API's order; booked starts at 04:30Z on Tuesday, Monday in New York
+  expect(cards.map((card) => card.textContent)).toEqual([
+    'Знакомство, 30 мин' + 'понедельник, 14 декабря' + '23:30–00:00' + 'Анна' + 'anna@example.com' + 'Обсудить\nпроект.',
+    'Разбор задачи, 90 мин' + 'вторник, 15 декабря' + '09:00–10:30' + 'Борис' + 'boris@example.com',
+  ])
+  expect(within(cards[1]).getByRole('link', { name: 'boris@example.com' }).getAttribute('href')).toBe(
+    'mailto:boris@example.com',
+  )
+  // Once under the heading, not on every card
+  screen.getByText('Время указано по Нью-Йорку')
+  expect(within(screen.getByRole('main')).queryAllByRole('button')).toEqual([])
 })
