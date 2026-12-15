@@ -15,9 +15,7 @@ import (
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
-// newHandler serves the API generated from the contract, where every error answers with ApiError,
-// and the built frontend from staticDir; without that directory it serves only the API.
-// now is the clock that today and the past slots are counted by.
+// Without staticDir (go run, tests) only the API is served; now is a parameter so tests can fix the clock
 func newHandler(db *sql.DB, staticDir string, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
 	strict := api.NewStrictHandlerWithOptions(server{db, now}, nil, api.StrictHTTPServerOptions{

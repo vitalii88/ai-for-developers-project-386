@@ -1,7 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// Not the dev servers' 8080 and 5173, so the run works next to mise run dev.
-// A busy port fails the run (reuseExistingServer: false): the tests must never write to the dev database.
+// Not 8080 and 5173, so the run works next to mise run dev; a busy port fails it, so tests never write to the dev database
 const API_PORT = 18080
 const WEB_PORT = 15173
 

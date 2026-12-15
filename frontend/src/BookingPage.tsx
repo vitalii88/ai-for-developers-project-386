@@ -25,8 +25,7 @@ function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, mi
     : `Слот ${slot} больше недоступен. Выберите другой свободный слот.`
 }
 
-// An alert, so the message is announced while the focus stays on the form. On a narrow screen the form is a screen
-// below the list: the message scrolls into view when it appears.
+// An alert is announced while the focus stays on the form; on a narrow screen the form is far below, so it scrolls into view
 function RefusalAlert({ children }: { children: string }) {
   const alert = useRef<HTMLDivElement>(null)
   // Braces: Chromium's scrollIntoView returns a value, which React would take for a cleanup function

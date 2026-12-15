@@ -10,7 +10,6 @@ import (
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
-// server implements the operations of the contract (api.StrictServerInterface)
 type server struct {
 	db  *sql.DB
 	now func() time.Time

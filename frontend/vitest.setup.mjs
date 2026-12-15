@@ -2,16 +2,15 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { client } from './src/client/client.gen.ts';
 
-// Pages show New York time whatever the browser's zone is. Another zone west of UTC makes a test catch a page that
-// uses the local zone, for a time and for a date (a date is UTC midnight, the day before here).
+// A zone west of UTC catches a page that uses the local zone, for a time and for a date (UTC midnight is the day before)
 process.env.TZ = 'America/Los_Angeles';
 
 // Testing Library cleans up by itself only when Vitest globals are on; they are off here
 afterEach(cleanup);
 
-// Node cannot build a Request from a relative URL, so the generated client gets an origin in tests.
-// Each test sets the response it needs; a test that forgets fails instead of reusing the last one.
+// Node cannot build a Request from a relative URL
 client.setConfig({ baseUrl: 'http://localhost' });
+// A test that sets no response fails instead of reusing the last one
 beforeEach(() => {
   client.setConfig({ fetch: () => Promise.reject(new Error('this test set no fetch response')) });
 });

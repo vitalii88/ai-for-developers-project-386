@@ -6,8 +6,7 @@ export default function FormSubmit({ busy, failed, children }: { busy: boolean; 
   const button = useRef<HTMLButtonElement>(null)
   const pressed = useRef(false)
 
-  // loading disables the button, so a slow send is not sent twice; a disabled button loses the focus
-  // to the page, and a send must not move it, so the button takes it back when the send ends
+  // loading disables the button against a double send, which drops its focus; a send must not move it, so it comes back
   useLayoutEffect(() => {
     if (busy) return
     if (pressed.current && document.activeElement === document.body) button.current?.focus()

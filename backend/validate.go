@@ -32,8 +32,7 @@ func validationFailed(fields map[string]string) api.ApiError {
 	return api.ApiError{Code: "validation_failed", Message: "Проверьте поля", Fields: &fields}
 }
 
-// validateEventType returns t with its strings trimmed and the field errors, empty when t is valid.
-// A repeated id needs the database, so the handler checks it.
+// A repeated id needs the database, so the handler checks it
 func validateEventType(t api.EventType) (api.EventType, map[string]string) {
 	t.Id = trim(t.Id)
 	t.Title = trim(t.Title)
@@ -55,8 +54,7 @@ func validateEventType(t api.EventType) (api.EventType, map[string]string) {
 	return t, fields
 }
 
-// validateBooking returns b with its fields trimmed, an empty comment as none, and the field errors, empty when
-// b is valid. Whether start gives a slot needs the database, so the handler checks it.
+// An empty comment becomes none; whether start gives a slot needs the database, so the handler checks it
 func validateBooking(b api.BookingInput) (api.BookingInput, map[string]string) {
 	b.Name = trim(b.Name)
 	b.Email = trim(b.Email)
@@ -92,8 +90,7 @@ var (
 	halfHourOrEnd = regexp.MustCompile(`^(([01][0-9]|2[0-3]):[03]0|24:00)$`)
 )
 
-// validateWorkingTime returns w with its days as a set in week order and the field errors, empty when w is valid.
-// Unknown days are dropped here: the handler answers them with bad_request first.
+// Unknown days are dropped here: the handler answers them with bad_request first
 func validateWorkingTime(w api.WorkingTimeInput) (api.WorkingTimeInput, map[string]string) {
 	w.Days = slices.DeleteFunc(slices.Clone(weekdays), func(d api.Weekday) bool { return !slices.Contains(w.Days, d) })
 

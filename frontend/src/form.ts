@@ -10,9 +10,7 @@ export type Answer<T> =
   | { code: 'conflict' | 'slot_unavailable' }
   | { failed: true }
 
-// send makes a form action's SDK call and sorts the answer. The failures carry an error status,
-// so the page's loaders do not run again: after a network or server failure they would fail too
-// and the load error would replace the form.
+// Failures carry an error status, so the loaders do not run again: they would fail too and replace the form
 export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>) {
   try {
     const result = await call()
@@ -29,9 +27,7 @@ export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>
   return data({ failed: true as const }, { status: 503 })
 }
 
-// The rules every form shows its errors by: none before the first submit; after it, the client's
-// errors as the user types, and the server's for a field until the user changes that field.
-// The form is sent as JSON to the action of the route it is on, without a navigation.
+// One set of error rules for every form: none before the first submit, a server error until its field changes
 export function useForm<V extends Record<string, string | number | string[]>, T>(empty: V, validate: (values: V) => FieldErrors<V>) {
   const fetcher = useFetcher<Answer<T>>()
   const [values, setValues] = useState(empty)
