@@ -41,8 +41,7 @@ func openDB(dataDir string) (*sql.DB, error) {
 	return db, nil
 }
 
-// seeds write the starting data of the schema file with the same number, in the step that applies it,
-// so a database made before that file gets its data too; later starts leave the owner's data alone
+// A seed runs in the step that applies its schema file, so a database made before that file gets its data too
 var seeds = map[int]func(*sql.Tx) error{1: seedEventTypes, 2: seedWorkingTime}
 
 // migrate applies the files numbered above PRAGMA user_version and their seeds
@@ -106,7 +105,6 @@ func seedWorkingTime(tx *sql.Tx) error {
 	return err
 }
 
-// loadEventType reads the event type with this id; sql.ErrNoRows when there is none
 func loadEventType(ctx context.Context, q querier, id string) (api.EventType, error) {
 	t := api.EventType{Id: id}
 	err := q.QueryRowContext(ctx, "SELECT title, description, duration_minutes FROM event_types WHERE id = ?", id).
@@ -117,8 +115,7 @@ func loadEventType(ctx context.Context, q querier, id string) (api.EventType, er
 // ownerTimeZone is where the working hours and every date and time of the service are counted
 const ownerTimeZone = "America/New_York"
 
-// The database or a transaction: inside an open transaction, read through it, or the read waits for the
-// one connection the transaction holds
+// The database or a transaction: inside a transaction, read through it, or the read waits for its one connection
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -144,8 +141,7 @@ func loadBookedTime(ctx context.Context, q querier, now time.Time) ([]interval, 
 	return booked, rows.Err()
 }
 
-// loadUpcomingBookings reads the bookings of every type that end after now, the same ones as loadBookedTime,
-// with their types, earliest first
+// end_time > now, as in loadBookedTime: a booking under way still takes its time, so it is still upcoming
 func loadUpcomingBookings(ctx context.Context, q querier, now time.Time) ([]api.Booking, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT b.start_time, b.end_time, b.name, b.email, b.comment, t.id, t.title, t.description, t.duration_minutes

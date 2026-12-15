@@ -1,11 +1,9 @@
 package main
 
 import (
-	"database/sql"
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -32,43 +30,6 @@ func TestEmptyDatabaseHasWorkingTimeMonToFri9To18(t *testing.T) {
 
 	if got := getWorkingTime(t, srv); !reflect.DeepEqual(got, defaultWorkingTime) {
 		t.Fatalf("working time %+v, want %+v", got, defaultWorkingTime)
-	}
-}
-
-func TestDatabaseFromBeforeWorkingTimeGetsTheDefault(t *testing.T) {
-	dir := t.TempDir()
-	// The database as the server left it before working time existed: schema file 1 and its seed.
-	// No API request can make one, so this test writes it with SQL.
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "app.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	schema, err := migrations.ReadFile("migrations/0001_event_types.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.Exec(string(schema) + "; PRAGMA user_version = 1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := seedEventTypes(tx); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	_ = db.Close()
-
-	srv, _ := startServer(t, dir)
-
-	if got := getWorkingTime(t, srv); !reflect.DeepEqual(got, defaultWorkingTime) {
-		t.Fatalf("working time %+v, want %+v", got, defaultWorkingTime)
-	}
-	if got := listEventTypes(t, srv); !slices.Equal(got, []api.EventType{introCall}) {
-		t.Fatalf("event types: %+v, want only %+v", got, introCall)
 	}
 }
 

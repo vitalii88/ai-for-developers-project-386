@@ -1,5 +1,5 @@
 import { Title, type TitleProps } from '@mantine/core'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 
 const SERVICE = 'Запись на звонок'
 
@@ -8,7 +8,8 @@ export default function MainHeading({
   children,
   ...props
 }: Omit<TitleProps, 'order' | 'children'> & { children: string }) {
-  useEffect(() => {
+  // A layout effect names the tab in the commit that shows the heading, not a moment after it
+  useLayoutEffect(() => {
     document.title = children === SERVICE ? SERVICE : `${children} — ${SERVICE}`
   }, [children])
 

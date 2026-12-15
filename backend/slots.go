@@ -32,16 +32,12 @@ func (a interval) overlaps(b interval) bool {
 	return a.start.Before(b.end) && b.start.Before(a.end)
 }
 
-// bookingWindow lays out the 14 days of the booking window with the slots of eventType, in the owner's time zone.
-// Starts go from the start of the working hours by startStep; the last slot ends no later than their end, and slots
-// starting at or before now are left out. A slot that overlaps a booking of any type is busy; touching it is not.
 func bookingWindow(w api.WorkingTime, eventType api.EventType, bookings []interval, now time.Time) []api.Day {
 	from, to, length := minuteOfDay(w.From), minuteOfDay(w.To), int(eventType.DurationMinutes)
 	y, m, d := now.In(ownerLocation).Date()
 	days := make([]api.Day, windowDays)
 	for i := range days {
-		// Wall-clock times of the owner's day, normalised by time.Date: adding hours would shift them on the days the
-		// clocks change. Working hours start at 03:00 or later, after the night change, so no slot falls into it.
+		// time.Date, not added hours, which would shift on clock-change days; hours start at 03:00, after the night change
 		at := func(minute int) time.Time { return time.Date(y, m, d+i, 0, minute, 0, 0, ownerLocation) }
 		date := at(0)
 		days[i] = api.Day{Date: openapi_types.Date{Time: date}, Slots: []api.Slot{}}
@@ -60,15 +56,14 @@ func bookingWindow(w api.WorkingTime, eventType api.EventType, bookings []interv
 	return days
 }
 
-// offersStart reports whether a slot of the booking window, busy or free, starts at start: a booking anywhere else
-// is slot_unavailable. It asks bookingWindow, so the check and the listed slots cannot disagree.
+// Asks bookingWindow, busy slots included, so slot_unavailable and the listed slots cannot disagree
 func offersStart(w api.WorkingTime, eventType api.EventType, now, start time.Time) bool {
 	return slices.ContainsFunc(bookingWindow(w, eventType, nil, now), func(d api.Day) bool {
 		return slices.ContainsFunc(d.Slots, func(s api.Slot) bool { return s.Start.Equal(start) })
 	})
 }
 
-// minuteOfDay turns a validated "HH:MM", 24:00 included, into minutes from midnight
+// Only validated HH:MM gets here, 24:00 included, so the parse errors are ignored
 func minuteOfDay(hhmm string) int {
 	h, _ := strconv.Atoi(hhmm[:2])
 	m, _ := strconv.Atoi(hhmm[3:])

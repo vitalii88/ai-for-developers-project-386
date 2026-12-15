@@ -485,9 +485,9 @@ test('when the server fails, the working time form stays with its input and asks
 
 // The window from Monday 14 December 2026. Times come in UTC here, 14:00Z is 09:00 in New York: the page must show
 // New York time whatever zone a time comes in and whatever zone the browser is in (Vitest runs in Los Angeles).
-function windowOf(slots: Record<string, Slot[]>): Day[] {
+function windowOf(slots: Record<string, Slot[]>, firstDecemberDay = 14): Day[] {
   return Array.from({ length: 14 }, (_, i) => {
-    const date = new Date(Date.UTC(2026, 11, 14 + i)).toISOString().slice(0, 10)
+    const date = new Date(Date.UTC(2026, 11, firstDecemberDay + i)).toISOString().slice(0, 10)
     return { date, slots: slots[date] ?? [] }
   })
 }
@@ -531,8 +531,7 @@ test('the booking page shows the type, says the time is New York time and lays o
   renderAt('/book/intro-call')
 
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
-  // MainHeading names the tab in an effect, which may run after the heading is in the DOM
-  await waitFor(() => expect(document.title).toBe('Знакомство — Запись на звонок'))
+  expect(document.title).toBe('Знакомство — Запись на звонок')
   screen.getByText('30 мин')
   screen.getByText(introCall.description)
   screen.getByText('Время указано по Нью-Йорку')
@@ -602,7 +601,7 @@ test('an unknown type shows «Тип события не найден» with a w
   renderAt('/book/no-such-type')
 
   await screen.findByRole('heading', { level: 1, name: 'Тип события не найден' })
-  await waitFor(() => expect(document.title).toBe('Тип события не найден — Запись на звонок'))
+  expect(document.title).toBe('Тип события не найден — Запись на звонок')
 
   fireEvent.click(screen.getByRole('link', { name: 'Все типы событий' }))
 
@@ -711,7 +710,7 @@ test('the success screen replaces the page and shows what the server saved, in N
 
   const heading = await screen.findByRole('heading', { level: 1, name: 'Запись подтверждена. До встречи!' })
   expect(heading.matches(':focus')).toBe(true)
-  await waitFor(() => expect(document.title).toBe('Запись подтверждена. До встречи! — Запись на звонок'))
+  expect(document.title).toBe('Запись подтверждена. До встречи! — Запись на звонок')
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   screen.getByText('Знакомство, 30 мин')
   screen.getByText('понедельник, 14 декабря')
@@ -838,7 +837,8 @@ test.each([
   within(screen.getByRole('group', { name: 'Слоты, понедельник, 14 декабря' })).getByRole('alert')
   expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(2)
   expect(screen.queryByText('Сообщение сервера')).toBeNull()
-  expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
+  // No failed-send alert next to it
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([message])
 
   // Another slot: the form still has what the guest typed, and the message has done its job
   fireEvent.click(button('09:30 – 10:00, Свободно'))
@@ -864,6 +864,46 @@ test('when the re-read leaves the day no free slot, the message sends the guest 
   expect((await screen.findByRole('alert')).textContent).toBe('В этот день свободных слотов не осталось, выберите другой день.')
   button('23:30 – 00:00, Занято')
   expect(fieldValue('Имя')).toBe('Анна')
+})
+
+test('when the re-read leaves no free slot in the whole window, the message names the slot above the empty-window text', async () => {
+  serveBookingForm(
+    () => Response.json({ code: 'conflict', message: 'Сообщение сервера' } satisfies ApiError, { status: 409 }),
+    windowOf({ '2026-12-14': [{ start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: false }] }),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', '')
+
+  fireEvent.click(button('Записаться'))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe('Слот 23:30–00:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.')
+  const empty = screen.getByText('В ближайшие 14 дней свободных слотов нет. Выберите другой тип события.')
+  expect(alert.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(fieldValue('Имя')).toBe('Анна')
+})
+
+test('when the chosen day has left the window, the message names the slot, no day stays chosen, and the next slot gets the guest data', async () => {
+  serveBookingForm(
+    () => Response.json({ code: 'slot_unavailable', message: 'Сообщение сервера' } satisfies ApiError, { status: 422 }),
+    // Past midnight in New York: the window starts on Tuesday
+    windowOf({ '2026-12-16': [{ start: '2026-12-16T14:00:00Z', end: '2026-12-16T14:30:00Z', free: true }] }, 15),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+
+  fireEvent.click(button('Записаться'))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Слот 23:30–00:00 больше недоступен. Выберите другой свободный слот.')
+  expect(dayButtons().filter((day) => day.getAttribute('aria-pressed') === 'true')).toEqual([])
+  expect(screen.queryAllByRole('button', { name: /^\d\d:\d\d – / })).toEqual([])
+
+  fireEvent.click(button('среда, 16 декабря, 1 св.'))
+  fireEvent.click(button('09:00 – 09:30, Свободно'))
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Email')).toBe('anna@example.com')
+  expect(fieldValue('Комментарий')).toBe('Обсудить проект.')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('with no upcoming bookings, the admin home says so', async () => {

@@ -1,5 +1,4 @@
-# Contract chain: TypeSpec -> OpenAPI -> TS client (Hey API) and Go server code (oapi-codegen).
-# Written for GNU Make 3.81, the version macOS ships.
+# TypeSpec -> OpenAPI -> TS client and Go server code; written for GNU Make 3.81, the version macOS ships
 
 # Where generate writes; check-generated points them at a temp dir
 OPENAPI_DIR = $(CURDIR)/api
@@ -13,8 +12,7 @@ generate:
 	cd frontend && npx --no -- openapi-ts -i "$(OPENAPI_DIR)/openapi.yaml" -o "$(CLIENT_DIR)"
 	cd backend && go tool oapi-codegen -config oapi-codegen.yaml -o "$(SERVER_FILE)" "$(OPENAPI_DIR)/openapi.yaml"
 
-# Regenerates into a temp dir and compares, so the working files stay untouched.
-# The generators' output is shown only when they fail (TypeSpec prints its errors to stdout).
+# Generates into a temp dir, so the working files stay untouched; generator output shows only on a failure
 check-generated:
 	@tmp=$$(mktemp -d) || exit 1; \
 	if $(MAKE) --no-print-directory generate OPENAPI_DIR="$$tmp" CLIENT_DIR="$$tmp/client" SERVER_FILE="$$tmp/api.gen.go" >"$$tmp/generate.log" 2>&1; then \

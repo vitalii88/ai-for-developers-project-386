@@ -14,7 +14,7 @@ test('the owner creates a type, a guest books it, and the owner sees the booking
   await page.getByLabel('Описание').fill('Тип браузерного теста полного пути.')
   await page.getByLabel('Длительность, мин').fill('30')
   await page.getByRole('button', { name: 'Создать' }).click()
-  await expect(page.getByText(`Тип «${title}» создан`)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText(`Тип «${title}» создан`)
 
   await page.getByRole('link', { name: 'Записаться', exact: true }).click()
   // A card's link is named by its whole text, which starts with the title
