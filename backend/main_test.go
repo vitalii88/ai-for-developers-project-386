@@ -3,8 +3,11 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -18,17 +21,42 @@ var introCall = api.EventType{
 	DurationMinutes: 30,
 }
 
-// startServer serves the handler main serves, on the SQLite database in dataDir
+// startServer serves the handler main serves, on the SQLite database in dataDir, without a frontend
 func startServer(t *testing.T, dataDir string) (*httptest.Server, *sql.DB) {
+	t.Helper()
+	return startServerWithFrontend(t, dataDir, "")
+}
+
+// startServerWithFrontend also serves the built frontend from staticDir
+func startServerWithFrontend(t *testing.T, dataDir, staticDir string) (*httptest.Server, *sql.DB) {
 	t.Helper()
 	db, err := openDB(dataDir)
 	if err != nil {
 		t.Fatalf("open database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	srv := httptest.NewServer(newHandler(db))
+	srv := httptest.NewServer(newHandler(db, staticDir))
 	t.Cleanup(srv.Close)
 	return srv, db
+}
+
+// send sends a bodiless request without following redirects and returns the status and the body as text
+func send(t *testing.T, method, url string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest(method, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("%s %s: read body: %v", method, url, err)
+	}
+	return resp.StatusCode, string(body)
 }
 
 // request sends a bodiless request, checks the status and decodes the JSON body into out
@@ -94,6 +122,67 @@ func TestUnknownAPIRequestIsNotFound(t *testing.T) {
 				t.Fatalf("code %q, want not_found", got.Code)
 			}
 		})
+	}
+}
+
+func TestFrontendIsServedOutsideAPI(t *testing.T) {
+	const index, script = `<div id="root"></div>`, "console.log('app')"
+	static := t.TempDir()
+	for name, content := range map[string]string{"index.html": index, "assets/app.js": script} {
+		file := filepath.Join(static, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv, _ := startServerWithFrontend(t, t.TempDir(), static)
+
+	for _, tc := range []struct {
+		method, path string
+		wantStatus   int
+		wantBody     string
+	}{
+		{http.MethodGet, "/assets/app.js", http.StatusOK, script},
+		{http.MethodGet, "/", http.StatusOK, index},
+		// Pages are routes of the client-side router (ADR-0001), so any other path gets index.html
+		{http.MethodGet, "/book", http.StatusOK, index},
+		{http.MethodGet, "/book/intro-call", http.StatusOK, index},
+		{http.MethodGet, "/assets/missing.js", http.StatusOK, index},
+		// A directory is not listed
+		{http.MethodGet, "/assets", http.StatusOK, index},
+		{http.MethodGet, "/assets/", http.StatusOK, index},
+		{http.MethodPost, "/book", http.StatusMethodNotAllowed, ""},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			status, body := send(t, tc.method, srv.URL+tc.path)
+			if status != tc.wantStatus || (tc.wantBody != "" && body != tc.wantBody) {
+				t.Fatalf("status %d, body %q; want %d, %q", status, body, tc.wantStatus, tc.wantBody)
+			}
+		})
+	}
+
+	t.Run("API paths stay API", func(t *testing.T) {
+		if got := listEventTypes(t, srv); !slices.Equal(got, []api.EventType{introCall}) {
+			t.Fatalf("event types: %+v, want only %+v", got, introCall)
+		}
+		var got api.ApiError
+		request(t, http.MethodGet, srv.URL+"/api/no-such-thing", http.StatusNotFound, &got)
+		if got.Code != "not_found" {
+			t.Fatalf("code %q, want not_found", got.Code)
+		}
+	})
+}
+
+func TestWithoutStaticDirOnlyAPIIsServed(t *testing.T) {
+	srv, _ := startServerWithFrontend(t, t.TempDir(), filepath.Join(t.TempDir(), "static"))
+
+	if status, _ := send(t, http.MethodGet, srv.URL+"/book"); status != http.StatusNotFound {
+		t.Fatalf("GET /book: status %d, want 404", status)
+	}
+	if got := listEventTypes(t, srv); !slices.Equal(got, []api.EventType{introCall}) {
+		t.Fatalf("event types: %+v, want only %+v", got, introCall)
 	}
 }
 

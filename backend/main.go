@@ -4,15 +4,19 @@ import (
 	"cmp"
 	"database/sql"
 	"encoding/json"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
-// newHandler serves the API generated from the contract; every error answers with ApiError
-func newHandler(db *sql.DB) http.Handler {
+// newHandler serves the API generated from the contract, where every error answers with ApiError,
+// and the built frontend from staticDir; without that directory it serves only the API
+func newHandler(db *sql.DB, staticDir string) http.Handler {
 	mux := http.NewServeMux()
 	strict := api.NewStrictHandlerWithOptions(server{db}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
@@ -23,7 +27,24 @@ func newHandler(db *sql.DB) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Не найдено")
 	})
+	if info, err := os.Stat(staticDir); err == nil && info.IsDir() {
+		// A nested mux, because "GET /" next to "/api/" is a pattern conflict; it answers 405 to other methods
+		static := http.NewServeMux()
+		static.Handle("GET /", frontend(os.DirFS(staticDir)))
+		mux.Handle("/", static)
+	}
 	return mux
+}
+
+// frontend serves the requested file, or index.html for any other path: pages are client-side routes (ADR-0001)
+func frontend(files fs.FS) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
+			name = "index.html"
+		}
+		http.ServeFileFS(w, r, files, name)
+	}
 }
 
 func badRequest(w http.ResponseWriter, _ *http.Request, _ error) {
@@ -46,7 +67,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Next to the binary, as in the Docker image; go run and the browser test build elsewhere, so they serve only the API
+	staticDir := filepath.Join(filepath.Dir(exe), "static")
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "8080")
 	log.Println("backend listening on", addr)
-	log.Fatal(http.ListenAndServe(addr, newHandler(db)))
+	log.Fatal(http.ListenAndServe(addr, newHandler(db, staticDir)))
 }
