@@ -151,7 +151,7 @@ export default function BookingPage() {
   const windowEmpty = days.every((day) => freeCount(day) === 0)
   // The form keeps the refused slot until the guest picks another slot or day, and the message goes with it
   const refusal =
-    form.refused && chosenDay && form.sent?.start === form.values.start
+    form.refused && form.sent?.start === form.values.start
       ? refusalMessage(form.refused, form.values.start, eventType.durationMinutes, windowEmpty ? undefined : chosenDay)
       : undefined
   // Monday first; the cells before the first day stay empty
@@ -228,40 +228,41 @@ export default function BookingPage() {
               <AllTypesLink />
             </Text>
           </Stack>
+        ) : chosenDay ? (
+          // «Записаться ещё» brings the focus back here
+          <Stack
+            ref={slotList}
+            tabIndex={-1}
+            role="group"
+            aria-label={`Слоты, ${dayName.format(new Date(chosenDay.date))}`}
+            gap="xs"
+            style={{ gridRow: 'span 2' }}
+          >
+            {refusal && <RefusalAlert>{refusal}</RefusalAlert>}
+            {chosenDay.slots.map((slot) => {
+              const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
+              const status = slot.free ? 'Свободно' : 'Занято'
+              return (
+                <Button
+                  key={slot.start}
+                  fullWidth
+                  justify="space-between"
+                  variant={slot.start === form.values.start ? 'filled' : 'default'}
+                  color={filledColor}
+                  disabled={!slot.free}
+                  aria-pressed={slot.start === form.values.start}
+                  aria-label={`${range}, ${status}`}
+                  rightSection={status}
+                  onClick={() => form.setField('start', slot.start)}
+                >
+                  {range}
+                </Button>
+              )
+            })}
+          </Stack>
         ) : (
-          chosenDay && (
-            // «Записаться ещё» brings the focus back here
-            <Stack
-              ref={slotList}
-              tabIndex={-1}
-              role="group"
-              aria-label={`Слоты, ${dayName.format(new Date(chosenDay.date))}`}
-              gap="xs"
-              style={{ gridRow: 'span 2' }}
-            >
-              {refusal && <RefusalAlert>{refusal}</RefusalAlert>}
-              {chosenDay.slots.map((slot) => {
-                const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
-                const status = slot.free ? 'Свободно' : 'Занято'
-                return (
-                  <Button
-                    key={slot.start}
-                    fullWidth
-                    justify="space-between"
-                    variant={slot.start === form.values.start ? 'filled' : 'default'}
-                    color={filledColor}
-                    disabled={!slot.free}
-                    aria-pressed={slot.start === form.values.start}
-                    aria-label={`${range}, ${status}`}
-                    rightSection={status}
-                    onClick={() => form.setField('start', slot.start)}
-                  >
-                    {range}
-                  </Button>
-                )
-              })}
-            </Stack>
-          )
+          // The chosen day has left the window, past midnight in New York: no day is chosen now, the input stays in the form
+          refusal && <RefusalAlert>{refusal}</RefusalAlert>
         )}
         {chosenDay && form.values.start && (
           <form onSubmit={form.onSubmit}>

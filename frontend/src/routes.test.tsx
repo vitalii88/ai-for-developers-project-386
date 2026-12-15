@@ -485,9 +485,9 @@ test('when the server fails, the working time form stays with its input and asks
 
 // The window from Monday 14 December 2026. Times come in UTC here, 14:00Z is 09:00 in New York: the page must show
 // New York time whatever zone a time comes in and whatever zone the browser is in (Vitest runs in Los Angeles).
-function windowOf(slots: Record<string, Slot[]>): Day[] {
+function windowOf(slots: Record<string, Slot[]>, firstDecemberDay = 14): Day[] {
   return Array.from({ length: 14 }, (_, i) => {
-    const date = new Date(Date.UTC(2026, 11, 14 + i)).toISOString().slice(0, 10)
+    const date = new Date(Date.UTC(2026, 11, firstDecemberDay + i)).toISOString().slice(0, 10)
     return { date, slots: slots[date] ?? [] }
   })
 }
@@ -880,6 +880,29 @@ test('when the re-read leaves no free slot in the whole window, the message name
   const empty = screen.getByText('В ближайшие 14 дней свободных слотов нет. Выберите другой тип события.')
   expect(alert.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(fieldValue('Имя')).toBe('Анна')
+})
+
+test('when the chosen day has left the window, the message names the slot, no day stays chosen, and the next slot gets the guest data', async () => {
+  serveBookingForm(
+    () => Response.json({ code: 'slot_unavailable', message: 'Сообщение сервера' } satisfies ApiError, { status: 422 }),
+    // Past midnight in New York: the window starts on Tuesday
+    windowOf({ '2026-12-16': [{ start: '2026-12-16T14:00:00Z', end: '2026-12-16T14:30:00Z', free: true }] }, 15),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+
+  fireEvent.click(button('Записаться'))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Слот 23:30–00:00 больше недоступен. Выберите другой свободный слот.')
+  expect(dayButtons().filter((day) => day.getAttribute('aria-pressed') === 'true')).toEqual([])
+  expect(screen.queryAllByRole('button', { name: /^\d\d:\d\d – / })).toEqual([])
+
+  fireEvent.click(button('среда, 16 декабря, 1 св.'))
+  fireEvent.click(button('09:00 – 09:30, Свободно'))
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Email')).toBe('anna@example.com')
+  expect(fieldValue('Комментарий')).toBe('Обсудить проект.')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('with no upcoming bookings, the admin home says so', async () => {
