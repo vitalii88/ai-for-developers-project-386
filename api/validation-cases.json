@@ -1,0 +1,50 @@
+{
+  "$comment": "Field validation cases, run by go test (backend/validate_test.go) and Vitest (frontend/src/validation.test.ts). A case puts value (repeated `repeat` times when set) into the field of the form's valid input; result is ok or the field's error text. clientOnly cases are a 400 on the server: the body does not decode.",
+  "valid": {
+    "eventType": {
+      "id": "intro-call",
+      "title": "Знакомство",
+      "description": "Короткий звонок.",
+      "durationMinutes": 30
+    }
+  },
+  "cases": [
+    { "form": "eventType", "field": "id", "value": "a", "result": "ok" },
+    { "form": "eventType", "field": "id", "value": "call-2-go", "result": "ok" },
+    { "form": "eventType", "field": "id", "value": "  intro-call  ", "result": "ok" },
+    { "form": "eventType", "field": "id", "value": "a", "repeat": 50, "result": "ok" },
+    { "form": "eventType", "field": "id", "value": "a", "repeat": 51, "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "   ", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "Intro-call", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "знакомство", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "-intro", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "intro-", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "intro--call", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "intro_call", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+    { "form": "eventType", "field": "id", "value": "intro call", "result": "Только строчные латинские буквы, цифры и дефис между ними, до 50 символов" },
+
+    { "form": "eventType", "field": "title", "value": "Я", "result": "ok" },
+    { "form": "eventType", "field": "title", "value": "  Знакомство  ", "result": "ok" },
+    { "form": "eventType", "field": "title", "value": "я", "repeat": 100, "result": "ok" },
+    { "form": "eventType", "field": "title", "value": "я", "repeat": 101, "result": "Введите название, до 100 символов" },
+    { "form": "eventType", "field": "title", "value": "😀", "repeat": 100, "result": "ok" },
+    { "form": "eventType", "field": "title", "value": "", "result": "Введите название, до 100 символов" },
+    { "form": "eventType", "field": "title", "value": " \t ", "result": "Введите название, до 100 символов" },
+
+    { "form": "eventType", "field": "description", "value": "Первая строка\nвторая строка", "result": "ok" },
+    { "form": "eventType", "field": "description", "value": "я", "repeat": 500, "result": "ok" },
+    { "form": "eventType", "field": "description", "value": "я", "repeat": 501, "result": "Введите описание, до 500 символов" },
+    { "form": "eventType", "field": "description", "value": "", "result": "Введите описание, до 500 символов" },
+    { "form": "eventType", "field": "description", "value": " \n ", "result": "Введите описание, до 500 символов" },
+
+    { "form": "eventType", "field": "durationMinutes", "value": 4, "result": "Целое число минут от 5 до 1260" },
+    { "form": "eventType", "field": "durationMinutes", "value": 5, "result": "ok" },
+    { "form": "eventType", "field": "durationMinutes", "value": 45, "result": "ok" },
+    { "form": "eventType", "field": "durationMinutes", "value": 1260, "result": "ok" },
+    { "form": "eventType", "field": "durationMinutes", "value": 1261, "result": "Целое число минут от 5 до 1260" },
+    { "form": "eventType", "field": "durationMinutes", "value": -30, "result": "Целое число минут от 5 до 1260" },
+    { "form": "eventType", "field": "durationMinutes", "value": 30.5, "clientOnly": true, "result": "Целое число минут от 5 до 1260" },
+    { "form": "eventType", "field": "durationMinutes", "value": "", "clientOnly": true, "result": "Целое число минут от 5 до 1260" }
+  ]
+}
