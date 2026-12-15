@@ -146,6 +146,7 @@ func TestFrontendIsServedOutsideAPI(t *testing.T) {
 	}{
 		{http.MethodGet, "/assets/app.js", http.StatusOK, script},
 		{http.MethodGet, "/", http.StatusOK, index},
+		{http.MethodGet, "/index.html", http.StatusOK, index},
 		// Pages are routes of the client-side router (ADR-0001), so any other path gets index.html
 		{http.MethodGet, "/book", http.StatusOK, index},
 		{http.MethodGet, "/book/intro-call", http.StatusOK, index},

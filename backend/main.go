@@ -40,8 +40,11 @@ func newHandler(db *sql.DB, staticDir string) http.Handler {
 func frontend(files fs.FS) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
+		if info, err := fs.Stat(files, name); err != nil || info.IsDir() || name == "index.html" {
 			name = "index.html"
+			// ServeFileFS redirects a URL path ending in /index.html to ./ instead of serving the file
+			r = r.Clone(r.Context())
+			r.URL.Path = "/"
 		}
 		http.ServeFileFS(w, r, files, name)
 	}
