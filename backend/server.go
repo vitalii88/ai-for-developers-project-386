@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"slices"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
@@ -67,4 +68,27 @@ func (s server) CreateEventType(ctx context.Context, req api.CreateEventTypeRequ
 		return nil, err
 	}
 	return api.CreateEventType201JSONResponse(t), nil
+}
+
+func (s server) GetWorkingTime(ctx context.Context, _ api.GetWorkingTimeRequestObject) (api.GetWorkingTimeResponseObject, error) {
+	w, err := loadWorkingTime(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetWorkingTime200JSONResponse(w), nil
+}
+
+func (s server) UpdateWorkingTime(ctx context.Context, req api.UpdateWorkingTimeRequestObject) (api.UpdateWorkingTimeResponseObject, error) {
+	// The decoder takes any string as a weekday; an unknown one is a malformed request, as a wrong type is
+	if slices.ContainsFunc(req.Body.Days, func(d api.Weekday) bool { return !d.Valid() }) {
+		return api.UpdateWorkingTime400JSONResponse{Code: "bad_request", Message: "Некорректный запрос"}, nil
+	}
+	w, fields := validateWorkingTime(*req.Body)
+	if len(fields) > 0 {
+		return api.UpdateWorkingTime422JSONResponse(validationFailed(fields)), nil
+	}
+	if err := saveWorkingTime(ctx, s.db, w); err != nil {
+		return nil, err
+	}
+	return api.UpdateWorkingTime200JSONResponse{Days: w.Days, From: w.From, To: w.To, TimeZone: ownerTimeZone}, nil
 }

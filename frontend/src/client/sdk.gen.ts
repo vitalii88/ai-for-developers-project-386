@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, ListEventTypesData, ListEventTypesResponses } from './types.gen';
+import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetWorkingTimeData, GetWorkingTimeResponses, ListEventTypesData, ListEventTypesResponses, UpdateWorkingTimeData, UpdateWorkingTimeErrors, UpdateWorkingTimeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -28,6 +28,20 @@ export const listEventTypes = <ThrowOnError extends boolean = false>(options?: O
  */
 export const createEventType = <ThrowOnError extends boolean = false>(options: Options<CreateEventTypeData, ThrowOnError>): RequestResult<CreateEventTypeResponses, CreateEventTypeErrors, ThrowOnError> => (options.client ?? client).post<CreateEventTypeResponses, CreateEventTypeErrors, ThrowOnError>({
     url: '/api/event-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getWorkingTime = <ThrowOnError extends boolean = false>(options?: Options<GetWorkingTimeData, ThrowOnError>): RequestResult<GetWorkingTimeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWorkingTimeResponses, unknown, ThrowOnError>({ url: '/api/working-time', ...options });
+
+/**
+ * Заменяет рабочее время. Неизвестный день в days — bad_request.
+ */
+export const updateWorkingTime = <ThrowOnError extends boolean = false>(options: Options<UpdateWorkingTimeData, ThrowOnError>): RequestResult<UpdateWorkingTimeResponses, UpdateWorkingTimeErrors, ThrowOnError> => (options.client ?? client).put<UpdateWorkingTimeResponses, UpdateWorkingTimeErrors, ThrowOnError>({
+    url: '/api/working-time',
     ...options,
     headers: {
         'Content-Type': 'application/json',

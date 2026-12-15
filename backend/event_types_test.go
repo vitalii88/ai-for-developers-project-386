@@ -15,16 +15,27 @@ import (
 // post sends body as JSON, checks the status and decodes the JSON answer into out
 func post(t *testing.T, url, body string, wantStatus int, out any) {
 	t.Helper()
-	resp, err := http.Post(url, "application/json", strings.NewReader(body))
+	sendJSON(t, http.MethodPost, url, body, wantStatus, out)
+}
+
+// sendJSON sends body as JSON with method, checks the status and decodes the JSON answer into out
+func sendJSON(t *testing.T, method, url, body string, wantStatus int, out any) {
+	t.Helper()
+	req, err := http.NewRequest(method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != wantStatus {
-		t.Fatalf("POST %s %s: status %d, want %d", url, body, resp.StatusCode, wantStatus)
+		t.Fatalf("%s %s %s: status %d, want %d", method, url, body, resp.StatusCode, wantStatus)
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		t.Fatalf("POST %s: decode body: %v", url, err)
+		t.Fatalf("%s %s: decode body: %v", method, url, err)
 	}
 }
 

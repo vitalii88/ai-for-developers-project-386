@@ -61,3 +61,43 @@ op createEventType(@body body: EventType): {
   @statusCode _: 201;
   @body body: EventType;
 } | BadRequest | ValidationFailed;
+
+enum Weekday {
+  mon,
+  tue,
+  wed,
+  thu,
+  fri,
+  sat,
+  sun,
+}
+
+model WorkingTimeInput {
+  @doc("Рабочие дни, хотя бы один. Порядок любой, повторы сводятся к одному дню; в ответе дни идут с понедельника.")
+  days: Weekday[];
+
+  @doc("Начало рабочих часов: от 03:00 до 23:30, минуты :00 или :30.")
+  @pattern("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+  from: string;
+
+  @doc("Конец рабочих часов: позже from, не позже 24:00 (конец суток), минуты :00 или :30.")
+  @pattern("^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$")
+  `to`: string;
+}
+
+@doc("Рабочее время владельца: одни часы на все рабочие дни, в его часовом поясе.")
+model WorkingTime {
+  ...WorkingTimeInput;
+
+  @doc("Часовой пояс владельца, всегда America/New_York.")
+  timeZone: string;
+}
+
+@route("/working-time")
+@get
+op getWorkingTime(): WorkingTime;
+
+@doc("Заменяет рабочее время. Неизвестный день в days — bad_request.")
+@route("/working-time")
+@put
+op updateWorkingTime(@body body: WorkingTimeInput): WorkingTime | BadRequest | ValidationFailed;

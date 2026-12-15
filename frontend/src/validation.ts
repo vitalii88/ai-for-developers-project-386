@@ -1,4 +1,4 @@
-import type { EventType } from './client'
+import type { EventType, WorkingTimeInput } from './client'
 
 // The rules and texts match backend/validate.go; api/validation-cases.json holds the cases both pass
 
@@ -29,6 +29,23 @@ export function validateEventType(values: EventTypeValues): FieldErrors<EventTyp
   const minutes = values.durationMinutes
   if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 5 || minutes > 1260) {
     errors.durationMinutes = 'Целое число минут от 5 до 1260'
+  }
+  return errors
+}
+
+// Zero-padded HH:MM strings compare in time order, so no parsing; 24:00, the end of the day, only as the end
+export function validateWorkingTime(values: WorkingTimeInput): FieldErrors<WorkingTimeInput> {
+  const errors: FieldErrors<WorkingTimeInput> = {}
+  if (values.days.length === 0) {
+    errors.days = 'Выберите хотя бы один день'
+  }
+  const fromOk = /^([01][0-9]|2[0-3]):[03]0$/.test(values.from) && values.from >= '03:00'
+  if (!fromOk) {
+    errors.from = 'Время от 03:00 до 23:30 с шагом 30 минут'
+  }
+  // A wrong from has its own error, so to is not compared with it
+  if (!/^(([01][0-9]|2[0-3]):[03]0|24:00)$/.test(values.to) || (fromOk && values.to <= values.from)) {
+    errors.to = 'Время позже начала, до 24:00 с шагом 30 минут'
   }
   return errors
 }
