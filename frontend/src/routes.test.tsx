@@ -720,7 +720,9 @@ test('the success screen replaces the page and shows what the server saved, in N
 })
 
 test('«Записаться ещё» returns to the re-read slots of the same day, with no slot chosen and an empty form', async () => {
-  serveBookingForm(() => Response.json(booked, { status: 201 }), window14AfterBooking)
+  const second: Booking = { ...booked, start: '2026-12-14T09:30:00-05:00', end: '2026-12-14T10:00:00-05:00', name: 'Борис' }
+  const answers = [booked, second]
+  serveBookingForm(() => Response.json(answers.shift(), { status: 201 }), window14AfterBooking)
   await chooseLateSlot()
   fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
   fireEvent.click(button('Записаться'))
@@ -740,6 +742,12 @@ test('«Записаться ещё» returns to the re-read slots of the same d
 
   fireEvent.click(button('09:30 – 10:00, Свободно'))
   for (const label of ['Имя', 'Email', 'Комментарий']) expect(fieldValue(label)).toBe('')
+
+  // The next booking of the same visit gets its own success screen
+  fillGuest('Борис', 'anna@example.com', '')
+  fireEvent.click(button('Записаться'))
+  await screen.findByText('Борис, anna@example.com')
+  screen.getByText('09:30–10:00')
 })
 
 test('«Записаться ещё» unchooses the day when the re-read leaves it no free slot', async () => {
