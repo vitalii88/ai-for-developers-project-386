@@ -1,9 +1,13 @@
-import { Anchor, Box, Button, Container, SimpleGrid, Stack, Text } from '@mantine/core'
-import { useState } from 'react'
+import { Anchor, Box, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
-import type { Day, EventType } from './client'
+import type { Booking, Day, EventType } from './client'
+import { useForm } from './form'
+import FormSubmit from './FormSubmit'
 import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
+import { validateBooking, type BookingValues } from './validation'
 
 // null: the server has no type with this id
 export type BookingData = { eventType: EventType; days: Day[] } | null
@@ -12,6 +16,13 @@ export type BookingData = { eventType: EventType; days: Day[] } | null
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' })
 // A date has no time of day: new Date('2026-12-14') is its midnight in UTC, so it is read back in UTC
 const dayName = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
+// The same words for the day of an instant, which is the owner's day
+const instantDayName = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'America/New_York',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 // White on the default blue.6 is 3.6:1, under WCAG AA; on blue.8 it is 5:1
@@ -27,10 +38,55 @@ function AllTypesLink() {
   )
 }
 
+const noBooking: BookingValues = { start: '', name: '', email: '', comment: '' }
+
+// Replaces the whole page; the path stays, so Layout does not move the focus and the screen does
+function Confirmation({
+  booking,
+  eventType,
+  onBookAgain,
+}: {
+  booking: Booking
+  eventType: EventType
+  onBookAgain: () => void
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
+
+  return (
+    <Container size="lg" py="xl">
+      <MainHeading ref={heading}>Запись подтверждена. До встречи!</MainHeading>
+      <Stack mt="md" gap="xs">
+        <Text fw={500}>
+          {eventType.title}, {eventType.durationMinutes} мин
+        </Text>
+        <Text>{instantDayName.format(new Date(booking.start))}</Text>
+        <Text>
+          {time.format(new Date(booking.start))}–{time.format(new Date(booking.end))}
+        </Text>
+        <Text size="sm" c="gray.7">
+          Время указано по Нью-Йорку
+        </Text>
+        <Text>
+          {booking.name}, {booking.email}
+        </Text>
+      </Stack>
+      <Button mt="lg" onClick={onBookAgain}>
+        Записаться ещё
+      </Button>
+    </Container>
+  )
+}
+
 export default function BookingPage() {
   const data = useLoaderData<BookingData>()
   const [chosenDate, setChosenDate] = useState<string | null>(null)
-  const [chosenStart, setChosenStart] = useState<string | null>(null)
+  // The chosen slot is the form's start, so a guest who picks another slot keeps the fields
+  const form = useForm<BookingValues, Booking>(noBooking, validateBooking)
+  // The booking whose success screen «Записаться ещё» has closed; the answer stays in the form until the next send
+  const [closed, setClosed] = useState<Booking>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const slotList = useRef<HTMLDivElement>(null)
 
   if (!data) {
     return (
@@ -40,13 +96,30 @@ export default function BookingPage() {
     )
   }
   const { eventType, days } = data
+  // Not before the slots are read again (busy until then), so «Записаться ещё» comes back to the new ones
+  const booking = !form.busy && form.saved !== closed ? form.saved : undefined
+
+  if (booking) {
+    const bookAgain = () => {
+      flushSync(() => {
+        setClosed(booking)
+        form.reset()
+        if (!days.find((day) => day.date === chosenDate)?.slots.some((slot) => slot.free)) setChosenDate(null)
+      })
+      // Without a day there is no slot list: the top of the page then
+      const target = slotList.current ?? heading.current
+      target?.focus()
+    }
+    return <Confirmation booking={booking} eventType={eventType} onBookAgain={bookAgain} />
+  }
+
   const chosenDay = days.find((day) => day.date === chosenDate)
   // Monday first; the cells before the first day stay empty
   const offset = (new Date(days[0].date).getUTCDay() + 6) % 7
 
   return (
     <Container size="lg" py="xl">
-      <MainHeading>{eventType.title}</MainHeading>
+      <MainHeading ref={heading}>{eventType.title}</MainHeading>
       <Text mt="xs" fw={500}>
         {eventType.durationMinutes} мин
       </Text>
@@ -85,7 +158,7 @@ export default function BookingPage() {
                 px={0}
                 onClick={() => {
                   setChosenDate(day.date)
-                  setChosenStart(null)
+                  form.setField('start', '')
                 }}
               >
                 {/* Spans: a button may hold only phrasing content */}
@@ -112,26 +185,67 @@ export default function BookingPage() {
         ) : (
           chosenDay && (
             <Stack gap="xs">
-              {chosenDay.slots.map((slot) => {
-                const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
-                const status = slot.free ? 'Свободно' : 'Занято'
-                return (
-                  <Button
-                    key={slot.start}
-                    fullWidth
-                    justify="space-between"
-                    variant={slot.start === chosenStart ? 'filled' : 'default'}
-                    color={chosen}
-                    disabled={!slot.free}
-                    aria-pressed={slot.start === chosenStart}
-                    aria-label={`${range}, ${status}`}
-                    rightSection={status}
-                    onClick={() => setChosenStart(slot.start)}
-                  >
-                    {range}
-                  </Button>
-                )
-              })}
+              {/* «Записаться ещё» brings the focus back here */}
+              <Stack
+                ref={slotList}
+                tabIndex={-1}
+                role="group"
+                aria-label={`Слоты, ${dayName.format(new Date(chosenDay.date))}`}
+                gap="xs"
+              >
+                {chosenDay.slots.map((slot) => {
+                  const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
+                  const status = slot.free ? 'Свободно' : 'Занято'
+                  return (
+                    <Button
+                      key={slot.start}
+                      fullWidth
+                      justify="space-between"
+                      variant={slot.start === form.values.start ? 'filled' : 'default'}
+                      color={chosen}
+                      disabled={!slot.free}
+                      aria-pressed={slot.start === form.values.start}
+                      aria-label={`${range}, ${status}`}
+                      rightSection={status}
+                      onClick={() => form.setField('start', slot.start)}
+                    >
+                      {range}
+                    </Button>
+                  )
+                })}
+              </Stack>
+              {form.values.start && (
+                <form onSubmit={form.onSubmit}>
+                  <Stack mt="md">
+                    <TextInput
+                      label="Имя"
+                      autoComplete="name"
+                      value={form.values.name}
+                      onChange={(event) => form.setField('name', event.currentTarget.value)}
+                      error={form.errors.name}
+                    />
+                    <TextInput
+                      label="Email"
+                      autoComplete="email"
+                      value={form.values.email}
+                      onChange={(event) => form.setField('email', event.currentTarget.value)}
+                      error={form.errors.email}
+                    />
+                    <Textarea
+                      label="Комментарий"
+                      description="Необязательно. О чём хотите поговорить?"
+                      autosize
+                      minRows={3}
+                      value={form.values.comment}
+                      onChange={(event) => form.setField('comment', event.currentTarget.value)}
+                      error={form.errors.comment}
+                    />
+                    <FormSubmit busy={form.busy} failed={form.failed}>
+                      Записаться
+                    </FormSubmit>
+                  </Stack>
+                </form>
+              )}
             </Stack>
           )
         )}

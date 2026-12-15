@@ -3,8 +3,13 @@ import { data, useFetcher } from 'react-router'
 import type { ApiError } from './client'
 import type { FieldErrors } from './validation'
 
-// What a form's action returns: the saved object, the server's field errors, or a failed send
-export type Sent<T> = { saved: T } | { fields: Record<string, string> } | { failed: true }
+// What a form's action returns: the saved object, the server's field errors, a slot that cannot be booked,
+// or a failed send
+export type Sent<T> =
+  | { saved: T }
+  | { fields: Record<string, string> }
+  | { code: 'conflict' | 'slot_unavailable' }
+  | { failed: true }
 
 // send makes a form action's SDK call and sorts the answer. The failures carry an error status,
 // so the page's loaders do not run again: after a network or server failure they would fail too
@@ -16,6 +21,9 @@ export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>
     // Typed as ApiError, but a network failure gives the TypeError and a non-JSON body its text
     const error = result.error as Partial<ApiError> | null
     if (error?.code === 'validation_failed' && error.fields) return data({ fields: error.fields }, { status: 422 })
+    // The booking page tells them apart by code; their API statuses keep the loaders from running again
+    if (error?.code === 'conflict') return data({ code: error.code }, { status: 409 })
+    if (error?.code === 'slot_unavailable') return data({ code: error.code }, { status: 422 })
   } catch {
     // Thrown before or after the request: for the user it is the same failed send
   }

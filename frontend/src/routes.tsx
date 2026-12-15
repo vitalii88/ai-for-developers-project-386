@@ -4,7 +4,15 @@ import AdminEventTypesPage from './AdminEventTypesPage'
 import AdminLayout from './AdminLayout'
 import AdminWorkingTimePage from './AdminWorkingTimePage'
 import BookingPage, { type BookingData } from './BookingPage'
-import { createEventType, getEventType, getWorkingTime, listEventTypes, listSlots, updateWorkingTime } from './client'
+import {
+  createBooking,
+  createEventType,
+  getEventType,
+  getWorkingTime,
+  listEventTypes,
+  listSlots,
+  updateWorkingTime,
+} from './client'
 import EventTypesPage from './EventTypesPage'
 import { send } from './form'
 import HomePage from './HomePage'
@@ -40,7 +48,13 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, Component: HomePage },
           { path: 'book', loader: loadEventTypes, Component: EventTypesPage },
-          { path: 'book/:id', loader: loadBooking, Component: BookingPage },
+          {
+            path: 'book/:id',
+            loader: loadBooking,
+            action: async ({ request, params }) =>
+              send(async () => createBooking({ path: { id: params.id ?? '' }, body: await request.json() })),
+            Component: BookingPage,
+          },
           {
             path: 'admin',
             Component: AdminLayout,
