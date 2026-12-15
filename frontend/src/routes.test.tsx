@@ -76,9 +76,10 @@ test('the admin link opens the upcoming bookings', async () => {
 })
 
 test('the admin row marks the current page and leads to the other admin pages', async () => {
+  respond(200, [])
   renderAt('/admin/event-types')
 
-  screen.getByRole('heading', { level: 1, name: 'Типы событий' })
+  await screen.findByRole('heading', { level: 1, name: 'Типы событий' })
   const row = screen.getByRole('navigation', { name: 'Админка' })
   expect(within(row).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([
     ['Предстоящие записи', null],
@@ -106,10 +107,11 @@ test.each([
   ['/admin/event-types', 'Типы событий — Запись на звонок'],
   ['/admin/working-time', 'Рабочее время — Запись на звонок'],
   ['/no-such-page', 'Страница не найдена — Запись на звонок'],
-])('%s has one main heading, and the tab is named after it', (path, title) => {
+])('%s has one main heading, and the tab is named after it', async (path, title) => {
+  respond(200, [])
   renderAt(path)
 
-  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  expect(await screen.findAllByRole('heading', { level: 1 })).toHaveLength(1)
   expect(document.title).toBe(title)
 })
 
@@ -181,4 +183,145 @@ test.each([
   expect(document.title).toBe('Выберите тип события — Запись на звонок')
   // «Повторить» keeps the address, so the focus is not moved to the heading
   expect(screen.getByRole('heading', { level: 1, name: 'Выберите тип события' }).matches(':focus')).toBe(false)
+})
+
+const deepDive: EventType = {
+  id: 'deep-dive',
+  title: 'Разбор задачи',
+  description: 'Подробно разбираем вашу задачу.',
+  durationMinutes: 90,
+}
+
+// Answers the event types page: GET with the list, POST with post(). Returns the methods it was asked with.
+function serveEventTypes(list: EventType[], post: () => Response = () => Response.json(deepDive, { status: 201 })) {
+  const methods: string[] = []
+  client.setConfig({
+    // The generated client passes one Request
+    fetch: async (request) => {
+      const { method } = request as Request
+      methods.push(method)
+      return method === 'POST' ? post() : Response.json(list)
+    },
+  })
+  return methods
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } })
+}
+
+function fillNewType(eventType: EventType) {
+  type('ID', eventType.id)
+  type('Название', eventType.title)
+  type('Описание', eventType.description)
+  type('Длительность, мин', String(eventType.durationMinutes))
+}
+
+const fieldValue = (label: string) => (screen.getByRole('textbox', { name: label }) as HTMLInputElement).value
+
+const idError = 'Только строчные латинские буквы, цифры и дефис между ними, до 50 символов'
+
+test('the event types page has the new-type form and lists the types in creation order', async () => {
+  serveEventTypes([introCall, deepDive])
+  renderAt('/admin/event-types')
+
+  await screen.findByRole('heading', { level: 2, name: 'Новый тип события' })
+  for (const label of ['ID', 'Название', 'Описание', 'Длительность, мин']) screen.getByRole('textbox', { name: label })
+  const items = within(screen.getByRole('list')).getAllByRole('listitem')
+  expect(items).toHaveLength(2)
+  for (const [item, eventType, minutes] of [
+    [items[0], introCall, '30 мин'],
+    [items[1], deepDive, '90 мин'],
+  ] as const) {
+    within(item).getByText(eventType.id)
+    within(item).getByText(eventType.title)
+    within(item).getByText(minutes)
+    within(item).getByText(eventType.description)
+  }
+})
+
+test('the new-type form shows errors only after a submit, sends nothing while they last, and updates them as the owner types', async () => {
+  const methods = serveEventTypes([introCall])
+  renderAt('/admin/event-types')
+  await screen.findByRole('heading', { level: 2, name: 'Новый тип события' })
+
+  type('ID', 'Deep-Dive')
+  type('Название', 'Разбор задачи')
+  expect(screen.queryByText(idError)).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Создать' }))
+
+  screen.getByText(idError)
+  screen.getByText('Введите описание, до 500 символов')
+  screen.getByText('Целое число минут от 5 до 1260')
+  expect(screen.queryByText('Введите название, до 100 символов')).toBeNull()
+  expect(methods).toEqual(['GET'])
+
+  type('ID', 'deep-dive')
+  expect(screen.queryByText(idError)).toBeNull()
+  screen.getByText('Введите описание, до 500 символов')
+  expect(fieldValue('Название')).toBe('Разбор задачи')
+})
+
+test('a field error from the server shows under its field until the owner changes it', async () => {
+  serveEventTypes([introCall], () =>
+    Response.json(
+      { code: 'validation_failed', message: 'Проверьте поля', fields: { id: 'Тип с id «intro-call» уже есть' } } satisfies ApiError,
+      { status: 422 },
+    ),
+  )
+  renderAt('/admin/event-types')
+  await screen.findByRole('heading', { level: 2, name: 'Новый тип события' })
+  fillNewType({ ...deepDive, id: 'intro-call' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Создать' }))
+
+  await screen.findByText('Тип с id «intro-call» уже есть')
+  expect(fieldValue('Название')).toBe('Разбор задачи')
+  expect(fieldValue('Длительность, мин')).toBe('90')
+
+  type('ID', 'deep-dive')
+  expect(screen.queryByText('Тип с id «intro-call» уже есть')).toBeNull()
+})
+
+test.each([
+  ['the server fails', () => Response.json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' }, { status: 500 })],
+  ['the server cannot read the request', () => Response.json({ code: 'bad_request', message: 'Некорректный запрос' }, { status: 400 })],
+  ['the network fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('when %s, the new-type form stays with its input and asks to try again', async (_, fail) => {
+  // Only the first read works: reading again after the failed submit would replace the page with the load error
+  let reads = 0
+  client.setConfig({ fetch: async () => (reads++ === 0 ? Response.json([introCall]) : fail()) })
+  renderAt('/admin/event-types')
+  await screen.findByRole('heading', { level: 2, name: 'Новый тип события' })
+  fillNewType(deepDive)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Создать' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Не удалось отправить. Попробуйте ещё раз.')
+  expect(fieldValue('ID')).toBe('deep-dive')
+  expect(fieldValue('Описание')).toBe('Подробно разбираем вашу задачу.')
+  expect((screen.getByRole('button', { name: 'Создать' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('a created type is announced by its saved title, joins the list, and the form starts empty', async () => {
+  const list = [introCall]
+  serveEventTypes(list, () => {
+    list.push(deepDive)
+    return Response.json(deepDive, { status: 201 })
+  })
+  renderAt('/admin/event-types')
+  await screen.findByRole('heading', { level: 2, name: 'Новый тип события' })
+  fillNewType({ ...deepDive, title: '  Разбор задачи ' })
+  const button = screen.getByRole('button', { name: 'Создать' }) as HTMLButtonElement
+  button.focus()
+
+  fireEvent.click(button)
+
+  expect(button.disabled).toBe(true)
+  expect((await screen.findByRole('alert')).textContent).toBe('Тип «Разбор задачи» создан')
+  await within(screen.getByRole('list')).findByText('deep-dive')
+  for (const label of ['ID', 'Название', 'Описание', 'Длительность, мин']) expect(fieldValue(label)).toBe('')
+  // A send keeps the focus where it was
+  expect(button.matches(':focus')).toBe(true)
 })
