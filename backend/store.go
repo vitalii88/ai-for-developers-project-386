@@ -1,0 +1,90 @@
+package main
+
+import (
+	"database/sql"
+	"embed"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+// Numbered schema files; a new one gets the next number, applied ones never change
+//
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// openDB opens dataDir/app.db, creating it if needed, and brings its schema up to date
+func openDB(dataDir string) (*sql.DB, error) {
+	if err := os.MkdirAll(dataDir, 0o750); err != nil {
+		return nil, err
+	}
+	// _txlock=immediate makes every transaction BEGIN IMMEDIATE
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "app.db")+"?_txlock=immediate")
+	if err != nil {
+		return nil, err
+	}
+	// One connection: inside a transaction, query through the tx, or the query waits for itself forever
+	db.SetMaxOpenConns(1)
+	if err := migrate(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate %s: %w", dataDir, err)
+	}
+	return db, nil
+}
+
+// migrate applies the files numbered above PRAGMA user_version and seeds a new database
+func migrate(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var version int
+	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql") // sorted, so 0002_ comes after 0001_
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		var n int
+		if _, err := fmt.Sscanf(path.Base(name), "%d_", &n); err != nil {
+			return fmt.Errorf("%s: name must start with its number: %w", name, err)
+		}
+		if n <= version {
+			continue
+		}
+		schema, err := migrations.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(string(schema)); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		// PRAGMA takes no bind parameters; n is a parsed int
+		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", n)); err != nil {
+			return err
+		}
+	}
+	if version == 0 {
+		if err := seed(tx); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// seed writes the starting data once, on an empty database; later starts leave the owner's data alone
+func seed(tx *sql.Tx) error {
+	_, err := tx.Exec(
+		"INSERT INTO event_types (id, title, description, duration_minutes) VALUES (?, ?, ?, ?)",
+		"intro-call", "Знакомство", "Короткий звонок, чтобы познакомиться и обсудить вашу задачу.", 30,
+	)
+	return err
+}

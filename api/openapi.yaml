@@ -1,0 +1,66 @@
+openapi: 3.0.0
+info:
+  title: Запись на звонок
+  version: 0.0.0
+tags: []
+paths:
+  /api/event-types:
+    get:
+      operationId: listEventTypes
+      description: Типы событий в порядке создания.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventType'
+components:
+  schemas:
+    ApiError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'Только у validation_failed: имя поля JSON → текст ошибки.'
+      description: Ошибка API. Клиент выбирает ветку по code, message — для тех, кто вызывает API напрямую.
+    EventType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          maxLength: 50
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: 'Slug: строчные латинские буквы и цифры, дефис только между ними.'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Пробелы по краям обрезаются, длина считается после обрезки.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Пробелы по краям обрезаются, длина считается после обрезки. Переносы строк сохраняются.
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 1260
