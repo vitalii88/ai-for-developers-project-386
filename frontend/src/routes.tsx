@@ -1,9 +1,10 @@
 import { Anchor, Center, Loader } from '@mantine/core'
-import { Link, type RouteObject } from 'react-router'
+import { Link, type LoaderFunctionArgs, type RouteObject } from 'react-router'
 import AdminEventTypesPage from './AdminEventTypesPage'
 import AdminLayout from './AdminLayout'
 import AdminWorkingTimePage from './AdminWorkingTimePage'
-import { createEventType, getWorkingTime, listEventTypes, updateWorkingTime } from './client'
+import BookingPage, { type BookingData } from './BookingPage'
+import { createEventType, getEventType, getWorkingTime, listEventTypes, listSlots, updateWorkingTime } from './client'
 import EventTypesPage from './EventTypesPage'
 import { send } from './form'
 import HomePage from './HomePage'
@@ -14,6 +15,15 @@ import Placeholder from './Placeholder'
 
 // throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
 const loadEventTypes = async () => (await listEventTypes({ throwOnError: true })).data
+
+const loadBooking = async ({ params }: LoaderFunctionArgs): Promise<BookingData> => {
+  const path = { id: params.id ?? '' }
+  const [eventType, days] = await Promise.all([getEventType({ path }), listSlots({ path })])
+  // An unknown type is a screen of the page; any other failure is a failed read for the ErrorBoundary
+  if (eventType.error?.code === 'not_found') return null
+  if (!eventType.data || !days.data) throw new Error('Не удалось загрузить тип события и его слоты')
+  return { eventType: eventType.data, days: days.data }
+}
 
 export const routes: RouteObject[] = [
   {
@@ -30,6 +40,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, Component: HomePage },
           { path: 'book', loader: loadEventTypes, Component: EventTypesPage },
+          { path: 'book/:id', loader: loadBooking, Component: BookingPage },
           {
             path: 'admin',
             Component: AdminLayout,

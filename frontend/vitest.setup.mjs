@@ -2,6 +2,10 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { client } from './src/client/client.gen.ts';
 
+// Pages show New York time whatever the browser's zone is. Another zone west of UTC makes a test catch a page that
+// uses the local zone, for a time and for a date (a date is UTC midnight, the day before here).
+process.env.TZ = 'America/Los_Angeles';
+
 // Testing Library cleans up by itself only when Vitest globals are on; they are off here
 afterEach(cleanup);
 

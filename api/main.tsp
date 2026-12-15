@@ -28,6 +28,12 @@ model ValidationFailed {
   @body body: ApiError;
 }
 
+@doc("Тип события с таким id не найден: code not_found.")
+model NotFound {
+  @statusCode _: 404;
+  @body body: ApiError;
+}
+
 model EventType {
   @doc("Slug: строчные латинские буквы и цифры, дефис только между ними. Пробелы по краям обрезаются.")
   @pattern("^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -61,6 +67,32 @@ op createEventType(@body body: EventType): {
   @statusCode _: 201;
   @body body: EventType;
 } | BadRequest | ValidationFailed;
+
+@route("/event-types/{id}")
+@get
+op getEventType(@path id: string): EventType | NotFound;
+
+@doc("Интервал под тип события. Время — в поясе владельца, например 2026-12-15T09:00:00-05:00.")
+model Slot {
+  start: offsetDateTime;
+  `end`: offsetDateTime;
+
+  @doc("false — слот пересекается с записью любого типа.")
+  free: boolean;
+}
+
+@doc("День окна записи по дате владельца. У нерабочего дня slots пуст.")
+model Day {
+  date: plainDate;
+
+  @doc("Слоты по началу; слотов, которые уже начались, нет.")
+  slots: Slot[];
+}
+
+@doc("14 дней окна записи, первый — сегодня по дате владельца.")
+@route("/event-types/{id}/slots")
+@get
+op listSlots(@path id: string): Day[] | NotFound;
 
 enum Weekday {
   mon,

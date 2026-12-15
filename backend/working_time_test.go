@@ -132,3 +132,21 @@ func TestWorkingTimeBodyOfTheWrongShapeIsBadRequest(t *testing.T) {
 		t.Fatalf("working time %+v, want the default %+v", got, defaultWorkingTime)
 	}
 }
+
+func TestSlotsFollowTheChangedWorkingTime(t *testing.T) {
+	srv, _ := startServer(t, t.TempDir())
+
+	sendJSON(t, http.MethodPut, srv.URL+"/api/working-time", `{"days": ["sat"], "from": "10:00", "to": "11:00"}`,
+		http.StatusOK, &api.WorkingTime{})
+
+	days := listSlots(t, srv, "intro-call")
+	for date, want := range map[string][]string{
+		"2026-12-14": {}, // Monday, a working day no more
+		"2026-12-19": {"2026-12-19T10:00:00-05:00 2026-12-19T10:30:00-05:00", "2026-12-19T10:30:00-05:00 2026-12-19T11:00:00-05:00"},
+		"2026-12-26": {"2026-12-26T10:00:00-05:00 2026-12-26T10:30:00-05:00", "2026-12-26T10:30:00-05:00 2026-12-26T11:00:00-05:00"},
+	} {
+		if got := days[date]; !slices.Equal(got, want) {
+			t.Errorf("slots of %s: %q, want %q", date, got, want)
+		}
+	}
+}
