@@ -837,7 +837,8 @@ test.each([
   within(screen.getByRole('group', { name: 'Слоты, понедельник, 14 декабря' })).getByRole('alert')
   expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(2)
   expect(screen.queryByText('Сообщение сервера')).toBeNull()
-  expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
+  // No failed-send alert next to it
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([message])
 
   // Another slot: the form still has what the guest typed, and the message has done its job
   fireEvent.click(button('09:30 – 10:00, Свободно'))
