@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetWorkingTimeData, GetWorkingTimeResponses, ListEventTypesData, ListEventTypesResponses, UpdateWorkingTimeData, UpdateWorkingTimeErrors, UpdateWorkingTimeResponses } from './types.gen';
+import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetEventTypeData, GetEventTypeErrors, GetEventTypeResponses, GetWorkingTimeData, GetWorkingTimeResponses, ListEventTypesData, ListEventTypesResponses, ListSlotsData, ListSlotsErrors, ListSlotsResponses, UpdateWorkingTimeData, UpdateWorkingTimeErrors, UpdateWorkingTimeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,6 +34,13 @@ export const createEventType = <ThrowOnError extends boolean = false>(options: O
         ...options.headers
     }
 });
+
+export const getEventType = <ThrowOnError extends boolean = false>(options: Options<GetEventTypeData, ThrowOnError>): RequestResult<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError> => (options.client ?? client).get<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError>({ url: '/api/event-types/{id}', ...options });
+
+/**
+ * 14 дней окна записи, первый — сегодня по дате владельца.
+ */
+export const listSlots = <ThrowOnError extends boolean = false>(options: Options<ListSlotsData, ThrowOnError>): RequestResult<ListSlotsResponses, ListSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListSlotsResponses, ListSlotsErrors, ThrowOnError>({ url: '/api/event-types/{id}/slots', ...options });
 
 export const getWorkingTime = <ThrowOnError extends boolean = false>(options?: Options<GetWorkingTimeData, ThrowOnError>): RequestResult<GetWorkingTimeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWorkingTimeResponses, unknown, ThrowOnError>({ url: '/api/working-time', ...options });
 

@@ -105,6 +105,14 @@ func seedWorkingTime(tx *sql.Tx) error {
 	return err
 }
 
+// loadEventType reads the event type with this id; sql.ErrNoRows when there is none
+func loadEventType(ctx context.Context, q querier, id string) (api.EventType, error) {
+	t := api.EventType{Id: id}
+	err := q.QueryRowContext(ctx, "SELECT title, description, duration_minutes FROM event_types WHERE id = ?", id).
+		Scan(&t.Title, &t.Description, &t.DurationMinutes)
+	return t, err
+}
+
 // ownerTimeZone is where the working hours and every date and time of the service are counted
 const ownerTimeZone = "America/New_York"
 

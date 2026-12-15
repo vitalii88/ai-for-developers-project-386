@@ -3,15 +3,20 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
+	"time"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
 // server implements the operations of the contract (api.StrictServerInterface)
 type server struct {
-	db *sql.DB
+	db  *sql.DB
+	now func() time.Time
 }
+
+var notFound = api.ApiError{Code: "not_found", Message: "Не найдено"}
 
 func (s server) ListEventTypes(ctx context.Context, _ api.ListEventTypesRequestObject) (api.ListEventTypesResponseObject, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id, title, description, duration_minutes FROM event_types ORDER BY rowid")
@@ -68,6 +73,32 @@ func (s server) CreateEventType(ctx context.Context, req api.CreateEventTypeRequ
 		return nil, err
 	}
 	return api.CreateEventType201JSONResponse(t), nil
+}
+
+func (s server) GetEventType(ctx context.Context, req api.GetEventTypeRequestObject) (api.GetEventTypeResponseObject, error) {
+	t, err := loadEventType(ctx, s.db, req.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return api.GetEventType404JSONResponse(notFound), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.GetEventType200JSONResponse(t), nil
+}
+
+func (s server) ListSlots(ctx context.Context, req api.ListSlotsRequestObject) (api.ListSlotsResponseObject, error) {
+	t, err := loadEventType(ctx, s.db, req.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return api.ListSlots404JSONResponse(notFound), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	w, err := loadWorkingTime(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListSlots200JSONResponse(bookingWindow(w, t, nil, s.now())), nil
 }
 
 func (s server) GetWorkingTime(ctx context.Context, _ api.GetWorkingTimeRequestObject) (api.GetWorkingTimeResponseObject, error) {

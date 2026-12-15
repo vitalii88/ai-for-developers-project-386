@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
@@ -20,6 +21,9 @@ var introCall = api.EventType{
 	Description:     "Короткий звонок, чтобы познакомиться и обсудить вашу задачу.",
 	DurationMinutes: 30,
 }
+
+// testNow is the server's now in the API tests: Monday 14 December 2026, 08:00 in New York
+var testNow = time.Date(2026, 12, 14, 8, 0, 0, 0, ownerLocation)
 
 // startServer serves the handler main serves, on the SQLite database in dataDir, without a frontend
 func startServer(t *testing.T, dataDir string) (*httptest.Server, *sql.DB) {
@@ -35,7 +39,7 @@ func startServerWithFrontend(t *testing.T, dataDir, staticDir string) (*httptest
 		t.Fatalf("open database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	srv := httptest.NewServer(newHandler(db, staticDir))
+	srv := httptest.NewServer(newHandler(db, staticDir, func() time.Time { return testNow }))
 	t.Cleanup(srv.Close)
 	return srv, db
 }

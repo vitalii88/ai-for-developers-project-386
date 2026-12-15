@@ -18,6 +18,17 @@ export type ApiError = {
     };
 };
 
+/**
+ * День окна записи по дате владельца. У нерабочего дня slots пуст.
+ */
+export type Day = {
+    date: string;
+    /**
+     * Слоты по началу; слотов, которые уже начались, нет.
+     */
+    slots: Array<Slot>;
+};
+
 export type EventType = {
     /**
      * Slug: строчные латинские буквы и цифры, дефис только между ними. Пробелы по краям обрезаются.
@@ -32,6 +43,18 @@ export type EventType = {
      */
     description: string;
     durationMinutes: number;
+};
+
+/**
+ * Интервал под тип события. Время — в поясе владельца, например 2026-12-15T09:00:00-05:00.
+ */
+export type Slot = {
+    start: string;
+    end: string;
+    /**
+     * false — слот пересекается с записью любого типа.
+     */
+    free: boolean;
 };
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -117,6 +140,60 @@ export type CreateEventTypeResponses = {
 };
 
 export type CreateEventTypeResponse = CreateEventTypeResponses[keyof CreateEventTypeResponses];
+
+export type GetEventTypeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/event-types/{id}';
+};
+
+export type GetEventTypeErrors = {
+    /**
+     * Тип события с таким id не найден: code not_found.
+     */
+    404: ApiError;
+};
+
+export type GetEventTypeError = GetEventTypeErrors[keyof GetEventTypeErrors];
+
+export type GetEventTypeResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: EventType;
+};
+
+export type GetEventTypeResponse = GetEventTypeResponses[keyof GetEventTypeResponses];
+
+export type ListSlotsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/event-types/{id}/slots';
+};
+
+export type ListSlotsErrors = {
+    /**
+     * Тип события с таким id не найден: code not_found.
+     */
+    404: ApiError;
+};
+
+export type ListSlotsError = ListSlotsErrors[keyof ListSlotsErrors];
+
+export type ListSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<Day>;
+};
+
+export type ListSlotsResponse = ListSlotsResponses[keyof ListSlotsResponses];
 
 export type GetWorkingTimeData = {
     body?: never;

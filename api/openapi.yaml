@@ -47,6 +47,53 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EventType'
+  /api/event-types/{id}:
+    get:
+      operationId: getEventType
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '404':
+          description: 'Тип события с таким id не найден: code not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/event-types/{id}/slots:
+    get:
+      operationId: listSlots
+      description: 14 дней окна записи, первый — сегодня по дате владельца.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Day'
+        '404':
+          description: 'Тип события с таким id не найден: code not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/working-time:
     get:
       operationId: getWorkingTime
@@ -105,6 +152,21 @@ components:
             type: string
           description: 'Только у validation_failed: имя поля JSON → текст ошибки.'
       description: Ошибка API. Клиент выбирает ветку по code, message — для тех, кто вызывает API напрямую.
+    Day:
+      type: object
+      required:
+        - date
+        - slots
+      properties:
+        date:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+          description: Слоты по началу; слотов, которые уже начались, нет.
+      description: День окна записи по дате владельца. У нерабочего дня slots пуст.
     EventType:
       type: object
       required:
@@ -133,6 +195,23 @@ components:
           format: int32
           minimum: 5
           maximum: 1260
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+        - free
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        free:
+          type: boolean
+          description: false — слот пересекается с записью любого типа.
+      description: Интервал под тип события. Время — в поясе владельца, например 2026-12-15T09:00:00-05:00.
     Weekday:
       type: string
       enum:

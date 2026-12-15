@@ -10,15 +10,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
 // newHandler serves the API generated from the contract, where every error answers with ApiError,
-// and the built frontend from staticDir; without that directory it serves only the API
-func newHandler(db *sql.DB, staticDir string) http.Handler {
+// and the built frontend from staticDir; without that directory it serves only the API.
+// now is the clock that today and the past slots are counted by.
+func newHandler(db *sql.DB, staticDir string, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
-	strict := api.NewStrictHandlerWithOptions(server{db}, nil, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(server{db, now}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
 		ResponseErrorHandlerFunc: internalError,
 	})
@@ -78,5 +80,5 @@ func main() {
 	staticDir := filepath.Join(filepath.Dir(exe), "static")
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "8080")
 	log.Println("backend listening on", addr)
-	log.Fatal(http.ListenAndServe(addr, newHandler(db, staticDir)))
+	log.Fatal(http.ListenAndServe(addr, newHandler(db, staticDir, time.Now)))
 }
