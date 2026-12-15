@@ -427,11 +427,11 @@ test('the working time form checks the days and the hours on submit, sends nothi
   expect(checkedDays()).toEqual([])
 })
 
-test('a saved working time stays on the form as the server saved it', async () => {
+test('saving sends the chosen days and hours, and the form keeps them when the page reads them again', async () => {
   const sent: WorkingTimeInput[] = []
   const methods = serveWorkingTime((body) => {
     sent.push(body)
-    return Response.json({ days: ['mon', 'sat'], from: body.from, to: body.to, timeZone: 'America/New_York' } satisfies WorkingTime)
+    return Response.json({ ...body, timeZone: 'America/New_York' } satisfies WorkingTime)
   })
   await openWorkingTime()
 

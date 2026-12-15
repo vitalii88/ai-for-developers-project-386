@@ -37,7 +37,8 @@ func TestEmptyDatabaseHasWorkingTimeMonToFri9To18(t *testing.T) {
 
 func TestDatabaseFromBeforeWorkingTimeGetsTheDefault(t *testing.T) {
 	dir := t.TempDir()
-	// The database as the server left it before working time existed: schema file 1 and its seed
+	// The database as the server left it before working time existed: schema file 1 and its seed.
+	// No API request can make one, so this test writes it with SQL.
 	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "app.db"))
 	if err != nil {
 		t.Fatal(err)

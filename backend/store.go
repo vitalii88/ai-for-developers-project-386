@@ -96,9 +96,13 @@ func seedEventTypes(tx *sql.Tx) error {
 	return err
 }
 
+// Its own INSERT, not saveWorkingTime: it runs against the table as schema file 2 made it, whatever later files change
 func seedWorkingTime(tx *sql.Tx) error {
-	return saveWorkingTime(context.Background(), tx,
-		api.WorkingTimeInput{Days: []api.Weekday{api.Mon, api.Tue, api.Wed, api.Thu, api.Fri}, From: "09:00", To: "18:00"})
+	_, err := tx.Exec(
+		"INSERT INTO working_time (id, days, from_time, to_time) VALUES (1, ?, ?, ?)",
+		`["mon","tue","wed","thu","fri"]`, "09:00", "18:00",
+	)
+	return err
 }
 
 // ownerTimeZone is where the working hours and every date and time of the service are counted
