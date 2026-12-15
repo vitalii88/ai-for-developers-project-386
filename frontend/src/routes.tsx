@@ -1,25 +1,44 @@
-import { Anchor } from '@mantine/core'
+import { Anchor, Center, Loader } from '@mantine/core'
 import { Link, type RouteObject } from 'react-router'
+import { listEventTypes } from './client'
+import EventTypesPage from './EventTypesPage'
 import HomePage from './HomePage'
 import Layout from './Layout'
+import LoadError from './LoadError'
 import Placeholder from './Placeholder'
 
 export const routes: RouteObject[] = [
   {
     Component: Layout,
     children: [
-      { index: true, Component: HomePage },
-      { path: 'book', element: <Placeholder title="Выбор даты и времени">Раздел в разработке</Placeholder> },
-      { path: 'admin', element: <Placeholder title="Админка">Раздел в разработке</Placeholder> },
       {
-        path: '*',
-        element: (
-          <Placeholder title="Страница не найдена">
-            <Anchor component={Link} to="/">
-              На главную
-            </Anchor>
-          </Placeholder>
+        // Pathless and under Layout, so the header stays during the first load and on a failed read
+        HydrateFallback: () => (
+          <Center h="100%">
+            <Loader />
+          </Center>
         ),
+        ErrorBoundary: LoadError,
+        children: [
+          { index: true, Component: HomePage },
+          {
+            path: 'book',
+            // throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
+            loader: async () => (await listEventTypes({ throwOnError: true })).data,
+            Component: EventTypesPage,
+          },
+          { path: 'admin', element: <Placeholder title="Админка">Раздел в разработке</Placeholder> },
+          {
+            path: '*',
+            element: (
+              <Placeholder title="Страница не найдена">
+                <Anchor component={Link} to="/">
+                  На главную
+                </Anchor>
+              </Placeholder>
+            ),
+          },
+        ],
       },
     ],
   },
