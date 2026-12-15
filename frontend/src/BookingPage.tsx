@@ -1,4 +1,4 @@
-import { Anchor, Box, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Anchor, Box, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
@@ -29,6 +29,15 @@ const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const filledColor = 'blue.8'
 
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
+
+// The message over the re-read slots of the day after the server refused the slot at start, which may be gone from them
+function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, minutes: number, day: Day) {
+  if (freeCount(day) === 0) return 'В этот день свободных слотов не осталось, выберите другой день.'
+  const slot = `${time.format(new Date(start))}–${time.format(Date.parse(start) + minutes * 60_000)}`
+  return code === 'conflict'
+    ? `Слот ${slot} уже заняли, пока вы оформляли запись. Выберите другой свободный слот.`
+    : `Слот ${slot} больше недоступен. Выберите другой свободный слот.`
+}
 
 function AllTypesLink() {
   return (
@@ -114,6 +123,11 @@ export default function BookingPage() {
   }
 
   const chosenDay = days.find((day) => day.date === chosenDate)
+  // The form keeps the refused slot until the guest picks another slot or day, and the message goes with it
+  const refusal =
+    form.refused && chosenDay && form.sent?.start === form.values.start
+      ? refusalMessage(form.refused, form.values.start, eventType.durationMinutes, chosenDay)
+      : undefined
   // Monday first; the cells before the first day stay empty
   const offset = (new Date(days[0].date).getUTCDay() + 6) % 7
 
@@ -198,6 +212,8 @@ export default function BookingPage() {
               gap="xs"
               style={{ gridRow: 'span 2' }}
             >
+              {/* An alert: the focus stays on the form, so the message must be announced */}
+              {refusal && <Alert color="red">{refusal}</Alert>}
               {chosenDay.slots.map((slot) => {
                 const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
                 const status = slot.free ? 'Свободно' : 'Занято'

@@ -623,23 +623,23 @@ test.each([
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
 })
 
-// Answers intro-call's page and its POST by post(body); a success switches the window to daysAfter. Logs "METHOD path".
+// Answers intro-call's page and its POST by post(body); an answered POST switches the window to daysAfter. Logs "METHOD path".
 function serveBookingForm(post: (body: BookingInput) => Response | Promise<Response>, daysAfter = window14) {
   const requests: string[] = []
   let days = window14
-  let saved = false
+  let posted = false
   client.setConfig({
     fetch: async (request) => {
       const { method, url } = request as Request
       const { pathname } = new URL(url)
       requests.push(`${method} ${pathname}`)
       if (method !== 'POST') {
-        // The re-read after a booking takes a moment, as over a network, and the page must wait for it
-        if (saved) await new Promise((resolve) => setTimeout(resolve, 50))
+        // The re-read after a send takes a moment, as over a network, and the page must wait for it
+        if (posted) await new Promise((resolve) => setTimeout(resolve, 50))
         return Response.json(pathname.endsWith('/slots') ? days : introCall)
       }
       const response = await post(await (request as Request).json())
-      if (response.ok) [days, saved] = [daysAfter, true]
+      ;[days, posted] = [daysAfter, true]
       return response
     },
   })
@@ -806,20 +806,57 @@ test.each([
   expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(1)
 })
 
+// The re-read after a slot_unavailable: the owner's hours changed, Monday's late slot is gone
+const window14WithoutLateSlot = windowOf({
+  '2026-12-14': [
+    { start: '2026-12-14T14:00:00Z', end: '2026-12-14T14:30:00Z', free: false },
+    { start: '2026-12-14T14:30:00Z', end: '2026-12-14T15:00:00Z', free: true },
+  ],
+})
+
 test.each([
-  ['conflict', 409],
-  ['slot_unavailable', 422],
-])('a %s answer is not a failed send: the form keeps its input without the alert', async (code, status) => {
-  serveBookingForm(() => Response.json({ code, message: 'Слот недоступен' } satisfies ApiError, { status }))
+  ['conflict', 409, window14AfterBooking, 'Слот 23:30–00:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.'],
+  // The slot is not in the re-read list: the message still names it, its end from the type's duration
+  ['slot_unavailable', 422, window14WithoutLateSlot, 'Слот 23:30–00:00 больше недоступен. Выберите другой свободный слот.'],
+])('a %s answer reads the slots again, names the slot above them and keeps the guest data', async (code, status, daysAfter, message) => {
+  const requests = serveBookingForm(
+    () => Response.json({ code, message: 'Сообщение сервера' } satisfies ApiError, { status }),
+    daysAfter,
+  )
   await chooseLateSlot()
   fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
-  const send = button('Записаться')
 
-  fireEvent.click(send)
+  fireEvent.click(button('Записаться'))
 
-  expect(send.disabled).toBe(true)
-  await waitFor(() => expect(send.disabled).toBe(false))
+  // Shown once the slots are read again, not before
+  expect((await screen.findByRole('alert')).textContent).toBe(message)
+  expect(screen.queryByRole('button', { name: lateSlot })).toBeNull()
+  expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(2)
+  expect(screen.queryByText('Сообщение сервера')).toBeNull()
   expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
+
+  // Another slot: the form still has what the guest typed, and the message has done its job
+  fireEvent.click(button('09:30 – 10:00, Свободно'))
   expect(fieldValue('Имя')).toBe('Анна')
   expect(fieldValue('Email')).toBe('anna@example.com')
+  expect(fieldValue('Комментарий')).toBe('Обсудить проект.')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('when the re-read leaves the day no free slot, the message sends the guest to another day', async () => {
+  serveBookingForm(
+    () => Response.json({ code: 'conflict', message: 'Сообщение сервера' } satisfies ApiError, { status: 409 }),
+    windowOf({
+      '2026-12-14': [{ start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: false }],
+      '2026-12-16': [{ start: '2026-12-16T14:00:00Z', end: '2026-12-16T14:30:00Z', free: true }],
+    }),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', '')
+
+  fireEvent.click(button('Записаться'))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('В этот день свободных слотов не осталось, выберите другой день.')
+  button('23:30 – 00:00, Занято')
+  expect(fieldValue('Имя')).toBe('Анна')
 })

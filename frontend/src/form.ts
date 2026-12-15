@@ -55,6 +55,9 @@ export function useForm<V extends Record<string, string | number | string[]>, T>
     busy,
     failed: answer !== undefined && 'failed' in answer,
     saved: answer && 'saved' in answer ? answer.saved : undefined,
+    // Why the server refused the sent slot; not while busy, so the page's data has been read again by then
+    refused: !busy && answer && 'code' in answer ? answer.code : undefined,
+    sent,
     setField<K extends keyof V>(field: K, value: V[K]) {
       setValues((current) => ({ ...current, [field]: value }))
     },
