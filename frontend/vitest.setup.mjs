@@ -38,6 +38,9 @@ if (!document.fonts) {
   });
 }
 
+// jsdom lacks it and ScrollRestoration calls it on every navigation
+window.scrollTo = () => {};
+
 class ResizeObserver {
   observe() {}
   unobserve() {}

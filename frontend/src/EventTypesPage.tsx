@@ -1,13 +1,14 @@
 import { Card, Container, SimpleGrid, Text, Title } from '@mantine/core'
 import { useLoaderData } from 'react-router'
 import type { EventType } from './client'
+import MainHeading from './MainHeading'
 
 export default function EventTypesPage() {
   const eventTypes = useLoaderData<EventType[]>()
 
   return (
     <Container size="lg" py="xl">
-      <Title order={1}>Выберите тип события</Title>
+      <MainHeading>Выберите тип события</MainHeading>
       {eventTypes.length === 0 ? (
         <Text mt="md">Владелец ещё не создал ни одного типа события.</Text>
       ) : (

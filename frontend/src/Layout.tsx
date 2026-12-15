@@ -1,7 +1,8 @@
 import '@mantine/core/styles.css'
 
 import { Anchor, Box, Button, Container, Group, Loader, MantineProvider } from '@mantine/core'
-import { Link, Outlet, useNavigation } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
 
 function Logo() {
   return (
@@ -18,6 +19,17 @@ function Logo() {
 
 export default function Layout() {
   const navigation = useNavigation()
+  const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  const focusedPath = useRef(pathname)
+
+  // A new path moves the focus to its main heading; the first load, a submit and a revalidation keep the path
+  useEffect(() => {
+    if (focusedPath.current === pathname) return
+    focusedPath.current = pathname
+    // preventScroll: ScrollRestoration has already put the page at the top or where «Назад» left it
+    main.current?.querySelector('h1')?.focus({ preventScroll: true })
+  }, [pathname])
 
   return (
     <MantineProvider>
@@ -26,13 +38,18 @@ export default function Layout() {
         <header style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}>
           <Container size="lg">
             <Group justify="space-between" h={60}>
-              <Anchor component={Link} to="/" fw={700} underline="never">
+              {/* The label keeps the link's name on a narrow screen, where the text is hidden and the logo is aria-hidden */}
+              <Anchor component={Link} to="/" fw={700} underline="never" aria-label="Запись на звонок">
                 <Group gap="xs">
                   <Logo />
-                  Запись на звонок
+                  {/* Checked in Chromium: with the text, the header row needs about 470 px, so it shows from xs (576 px) */}
+                  <Box component="span" visibleFrom="xs">
+                    Запись на звонок
+                  </Box>
                 </Group>
               </Anchor>
-              <Group component="nav" gap="lg">
+              {/* md, not lg: at 320 px the row still fits while the loader is shown */}
+              <Group component="nav" gap="md">
                 {/* The old page stays until the next one's loader finishes; this shows it is on the way */}
                 {navigation.state === 'loading' && <Loader size="xs" />}
                 <Button component={Link} to="/book" color="yellow" autoContrast>
@@ -45,10 +62,11 @@ export default function Layout() {
             </Group>
           </Container>
         </header>
-        <main>
+        <main ref={main}>
           <Outlet />
         </main>
       </Box>
+      <ScrollRestoration />
     </MantineProvider>
   )
 }
