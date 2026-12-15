@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { expect, test } from 'vitest'
-import type { ApiError, EventType, WorkingTime, WorkingTimeInput } from './client'
+import type { ApiError, Day, EventType, Slot, WorkingTime, WorkingTimeInput } from './client'
 import { client } from './client/client.gen'
 import { routes } from './routes'
 
@@ -477,4 +477,141 @@ test('when the server fails, the working time form stays with its input and asks
   expect(checkedDays()).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'])
   // A failed send does not read the page again: a failing read would replace the form with the load error
   expect(methods).toEqual(['GET', 'PUT'])
+})
+
+// The window from Monday 14 December 2026. Times come in UTC here, 14:00Z is 09:00 in New York: the page must show
+// New York time whatever zone a time comes in and whatever zone the browser is in (Vitest runs in Los Angeles).
+function windowOf(slots: Record<string, Slot[]>): Day[] {
+  return Array.from({ length: 14 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 11, 14 + i)).toISOString().slice(0, 10)
+    return { date, slots: slots[date] ?? [] }
+  })
+}
+
+const window14 = windowOf({
+  '2026-12-14': [
+    { start: '2026-12-14T14:00:00Z', end: '2026-12-14T14:30:00Z', free: false },
+    { start: '2026-12-14T14:30:00Z', end: '2026-12-14T15:00:00Z', free: true },
+    { start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: true },
+  ],
+  // Only a busy slot
+  '2026-12-15': [{ start: '2026-12-15T14:00:00Z', end: '2026-12-15T14:30:00Z', free: false }],
+})
+
+// Answers like the server: the list, the type and its window by path; with no type, not_found for it
+function serveBooking(eventType: EventType | null, days: Day[] = window14) {
+  client.setConfig({
+    fetch: async (request) => {
+      const { pathname } = new URL((request as Request).url)
+      if (pathname === '/api/event-types') return Response.json(eventType ? [eventType] : [])
+      if (!eventType) return Response.json({ code: 'not_found', message: 'Не найдено' } satisfies ApiError, { status: 404 })
+      return Response.json(pathname.endsWith('/slots') ? days : eventType)
+    },
+  })
+}
+
+const dayButtons = () => screen.getAllByRole('button', { name: /декабря/ }) as HTMLButtonElement[]
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+test('a card on /book opens the booking page of its type', async () => {
+  serveBooking(introCall)
+  renderAt('/book')
+
+  fireEvent.click(await screen.findByRole('link', { name: /Знакомство/ }))
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+})
+
+test('the booking page shows the type, says the time is New York time and lays out 14 days', async () => {
+  serveBooking(introCall)
+  renderAt('/book/intro-call')
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+  expect(document.title).toBe('Знакомство — Запись на звонок')
+  screen.getByText('30 мин')
+  screen.getByText(introCall.description)
+  screen.getByText('Время указано по Нью-Йорку')
+  expect(dayButtons().map((day) => day.getAttribute('aria-label'))).toEqual([
+    'понедельник, 14 декабря, 2 св.',
+    'вторник, 15 декабря',
+    'среда, 16 декабря',
+    'четверг, 17 декабря',
+    'пятница, 18 декабря',
+    'суббота, 19 декабря',
+    'воскресенье, 20 декабря',
+    'понедельник, 21 декабря',
+    'вторник, 22 декабря',
+    'среда, 23 декабря',
+    'четверг, 24 декабря',
+    'пятница, 25 декабря',
+    'суббота, 26 декабря',
+    'воскресенье, 27 декабря',
+  ])
+})
+
+test('a day shows how many free slots it has, and a day without free slots is inactive', async () => {
+  serveBooking(introCall)
+  renderAt('/book/intro-call')
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+  expect(button('понедельник, 14 декабря, 2 св.').disabled).toBe(false)
+  screen.getByText('2 св.')
+  // Only a busy slot, and a day without slots
+  expect(button('вторник, 15 декабря').disabled).toBe(true)
+  expect(button('суббота, 19 декабря').disabled).toBe(true)
+})
+
+test('a chosen day lists its slots in New York time: a free one can be chosen, a busy one is grey and cannot', async () => {
+  serveBooking(introCall)
+  renderAt('/book/intro-call')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'понедельник, 14 декабря, 2 св.' }))
+
+  const slots = screen.getAllByRole('button', { name: /^\d\d:\d\d – / }) as HTMLButtonElement[]
+  expect(slots.map((slot) => [slot.getAttribute('aria-label'), slot.disabled])).toEqual([
+    ['09:00 – 09:30, Занято', true],
+    ['09:30 – 10:00, Свободно', false],
+    ['23:30 – 00:00, Свободно', false],
+  ])
+  expect(slots.map((slot) => slot.textContent)).toEqual(['09:00 – 09:30Занято', '09:30 – 10:00Свободно', '23:30 – 00:00Свободно'])
+  const free = button('09:30 – 10:00, Свободно')
+  fireEvent.click(free)
+  expect(free.getAttribute('aria-pressed')).toBe('true')
+  expect(button('понедельник, 14 декабря, 2 св.').getAttribute('aria-pressed')).toBe('true')
+})
+
+test('with no free slot in the whole window, every day is inactive and the page sends the guest to another type', async () => {
+  serveBooking(introCall, windowOf({ '2026-12-15': [{ start: '2026-12-15T14:00:00Z', end: '2026-12-15T14:30:00Z', free: false }] }))
+  renderAt('/book/intro-call')
+
+  await screen.findByText('В ближайшие 14 дней свободных слотов нет. Выберите другой тип события.')
+  expect(dayButtons().filter((day) => !day.disabled)).toEqual([])
+
+  fireEvent.click(screen.getByRole('link', { name: 'Все типы событий' }))
+
+  await screen.findByRole('heading', { level: 1, name: 'Выберите тип события' })
+})
+
+test('an unknown type shows «Тип события не найден» with a way to all types', async () => {
+  serveBooking(null)
+  renderAt('/book/no-such-type')
+
+  await screen.findByRole('heading', { level: 1, name: 'Тип события не найден' })
+  expect(document.title).toBe('Тип события не найден — Запись на звонок')
+
+  fireEvent.click(screen.getByRole('link', { name: 'Все типы событий' }))
+
+  await screen.findByRole('heading', { level: 1, name: 'Выберите тип события' })
+})
+
+test('when the slots fail to load, the booking page offers to retry', async () => {
+  client.setConfig({
+    fetch: async (request) =>
+      (request as Request).url.endsWith('/slots')
+        ? Response.json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' } satisfies ApiError, { status: 500 })
+        : Response.json(introCall),
+  })
+  renderAt('/book/intro-call')
+
+  await screen.findByRole('heading', { level: 1, name: 'Не удалось загрузить данные' })
 })
