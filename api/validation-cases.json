@@ -31,6 +31,8 @@
     { "form": "eventType", "field": "title", "value": "😀", "repeat": 100, "result": "ok" },
     { "form": "eventType", "field": "title", "value": "", "result": "Введите название, до 100 символов" },
     { "form": "eventType", "field": "title", "value": " \t ", "result": "Введите название, до 100 символов" },
+    { "form": "eventType", "field": "title", "value": "\u00a0\u3000\ufeff", "result": "Введите название, до 100 символов" },
+    { "form": "eventType", "field": "title", "value": "\u0085", "result": "ok" },
 
     { "form": "eventType", "field": "description", "value": "Первая строка\nвторая строка", "result": "ok" },
     { "form": "eventType", "field": "description", "value": "я", "repeat": 500, "result": "ok" },

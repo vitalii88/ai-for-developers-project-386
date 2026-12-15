@@ -3,6 +3,7 @@ package main
 import (
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
@@ -11,6 +12,13 @@ import (
 // The rules and texts match frontend/src/validation.ts; api/validation-cases.json holds the cases both pass
 
 var slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// trim strips what JavaScript's String.prototype.trim strips: unicode.IsSpace without U+0085, plus U+FEFF
+func trim(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return r == '\ufeff' || (unicode.IsSpace(r) && r != '\u0085')
+	})
+}
 
 // textFits reports whether s holds 1 to maxChars characters; the caller trims it first
 func textFits(s string, maxChars int) bool {
@@ -26,9 +34,9 @@ func validationFailed(fields map[string]string) api.ApiError {
 // validateEventType returns t with its strings trimmed and the field errors, empty when t is valid.
 // A repeated id needs the database, so the handler checks it.
 func validateEventType(t api.EventType) (api.EventType, map[string]string) {
-	t.Id = strings.TrimSpace(t.Id)
-	t.Title = strings.TrimSpace(t.Title)
-	t.Description = strings.TrimSpace(t.Description)
+	t.Id = trim(t.Id)
+	t.Title = trim(t.Title)
+	t.Description = trim(t.Description)
 
 	fields := map[string]string{}
 	if !slug.MatchString(t.Id) || len(t.Id) > 50 {
