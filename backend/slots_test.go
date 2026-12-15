@@ -64,6 +64,18 @@ func TestBookingWindow(t *testing.T) {
 			},
 		},
 		{
+			name:      "the window runs on into the next month and year",
+			working:   api.WorkingTime{Days: monToFri, From: "09:00", To: "09:30"},
+			eventType: minutes(30),
+			now:       "2026-12-25T08:00:00-05:00", // Friday
+			today:     "2026-12-25",
+			want: map[string][]string{
+				"2026-12-31": {"2026-12-31T09:00:00-05:00 2026-12-31T09:30:00-05:00"},
+				"2027-01-01": {"2027-01-01T09:00:00-05:00 2027-01-01T09:30:00-05:00"},
+				"2027-01-07": {"2027-01-07T09:00:00-05:00 2027-01-07T09:30:00-05:00"},
+			},
+		},
+		{
 			name:      "slots starting at or before now are hidden",
 			working:   api.WorkingTime{Days: monToFri, From: "09:00", To: "11:00"},
 			eventType: minutes(30),

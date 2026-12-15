@@ -88,9 +88,14 @@ export default function BookingPage() {
                   setChosenStart(null)
                 }}
               >
-                <Stack gap={0} align="center">
+                {/* Spans: a button may hold only phrasing content */}
+                <Stack component="span" gap={0} align="center">
                   {Number(day.date.slice(8))}
-                  {free > 0 && <Text fz={11}>{free} св.</Text>}
+                  {free > 0 && (
+                    <Text component="span" fz={11}>
+                      {free} св.
+                    </Text>
+                  )}
                 </Stack>
               </Button>
             )

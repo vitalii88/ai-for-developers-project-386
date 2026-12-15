@@ -28,30 +28,9 @@ var ownerLocation = func() *time.Location {
 type interval struct{ start, end time.Time }
 
 // bookingWindow lays out the 14 days of the booking window with the slots of eventType, in the owner's time zone.
-// A slot that overlaps a booking of any type is busy; one that only touches it is free.
+// Starts go from the start of the working hours by startStep; the last slot ends no later than their end, and slots
+// starting at or before now are left out. A slot that overlaps a booking of any type is busy; touching it is not.
 func bookingWindow(w api.WorkingTime, eventType api.EventType, bookings []interval, now time.Time) []api.Day {
-	days := windowSlots(w, eventType, now)
-	for _, d := range days {
-		for i, s := range d.Slots {
-			d.Slots[i].Free = !slices.ContainsFunc(bookings, func(b interval) bool {
-				return b.start.Before(s.End) && s.Start.Before(b.end)
-			})
-		}
-	}
-	return days
-}
-
-// offersStart reports whether a slot of the booking window, busy or free, starts at start: a booking anywhere else
-// is slot_unavailable. It asks windowSlots, so the check and the listed slots cannot disagree.
-func offersStart(w api.WorkingTime, eventType api.EventType, now, start time.Time) bool {
-	return slices.ContainsFunc(windowSlots(w, eventType, now), func(d api.Day) bool {
-		return slices.ContainsFunc(d.Slots, func(s api.Slot) bool { return s.Start.Equal(start) })
-	})
-}
-
-// windowSlots lays out the window with every slot free. Starts go from the start of the working hours by startStep;
-// the last slot ends no later than their end, and slots starting at or before now are left out.
-func windowSlots(w api.WorkingTime, eventType api.EventType, now time.Time) []api.Day {
 	from, to, length := minuteOfDay(w.From), minuteOfDay(w.To), int(eventType.DurationMinutes)
 	y, m, d := now.In(ownerLocation).Date()
 	days := make([]api.Day, windowDays)
@@ -65,12 +44,23 @@ func windowSlots(w api.WorkingTime, eventType api.EventType, now time.Time) []ap
 			continue
 		}
 		for start := from; start+length <= to; start += startStep {
-			if at(start).After(now) {
-				days[i].Slots = append(days[i].Slots, api.Slot{Start: at(start), End: at(start + length), Free: true})
+			s := api.Slot{Start: at(start), End: at(start + length)}
+			if !s.Start.After(now) {
+				continue
 			}
+			s.Free = !slices.ContainsFunc(bookings, func(b interval) bool { return b.start.Before(s.End) && s.Start.Before(b.end) })
+			days[i].Slots = append(days[i].Slots, s)
 		}
 	}
 	return days
+}
+
+// offersStart reports whether a slot of the booking window, busy or free, starts at start: a booking anywhere else
+// is slot_unavailable. It asks bookingWindow, so the check and the listed slots cannot disagree.
+func offersStart(w api.WorkingTime, eventType api.EventType, now, start time.Time) bool {
+	return slices.ContainsFunc(bookingWindow(w, eventType, nil, now), func(d api.Day) bool {
+		return slices.ContainsFunc(d.Slots, func(s api.Slot) bool { return s.Start.Equal(start) })
+	})
 }
 
 // minuteOfDay turns a validated "HH:MM", 24:00 included, into minutes from midnight

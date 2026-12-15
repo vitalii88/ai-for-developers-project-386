@@ -527,7 +527,8 @@ test('the booking page shows the type, says the time is New York time and lays o
   renderAt('/book/intro-call')
 
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
-  expect(document.title).toBe('Знакомство — Запись на звонок')
+  // MainHeading names the tab in an effect, which may run after the heading is in the DOM
+  await waitFor(() => expect(document.title).toBe('Знакомство — Запись на звонок'))
   screen.getByText('30 мин')
   screen.getByText(introCall.description)
   screen.getByText('Время указано по Нью-Йорку')
@@ -597,21 +598,27 @@ test('an unknown type shows «Тип события не найден» with a w
   renderAt('/book/no-such-type')
 
   await screen.findByRole('heading', { level: 1, name: 'Тип события не найден' })
-  expect(document.title).toBe('Тип события не найден — Запись на звонок')
+  await waitFor(() => expect(document.title).toBe('Тип события не найден — Запись на звонок'))
 
   fireEvent.click(screen.getByRole('link', { name: 'Все типы событий' }))
 
   await screen.findByRole('heading', { level: 1, name: 'Выберите тип события' })
 })
 
-test('when the slots fail to load, the booking page offers to retry', async () => {
-  client.setConfig({
-    fetch: async (request) =>
-      (request as Request).url.endsWith('/slots')
-        ? Response.json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' } satisfies ApiError, { status: 500 })
-        : Response.json(introCall),
-  })
+const internalError = () =>
+  Response.json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' } satisfies ApiError, { status: 500 })
+
+test.each([
+  ['the slots', (url: string) => (url.endsWith('/slots') ? internalError() : Response.json(introCall))],
+  ['the type', (url: string) => (url.endsWith('/slots') ? Response.json(window14) : internalError())],
+  ['the network', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('when %s fail, the booking page offers to retry instead of «Тип события не найден»', async (_, answer) => {
+  client.setConfig({ fetch: async (request) => answer((request as Request).url) })
   renderAt('/book/intro-call')
 
   await screen.findByRole('heading', { level: 1, name: 'Не удалось загрузить данные' })
+  serveBooking(introCall)
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
 })
