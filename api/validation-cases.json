@@ -1,11 +1,16 @@
 {
-  "$comment": "Field validation cases, run by go test (backend/validate_test.go) and Vitest (frontend/src/validation.test.ts). A case puts value (repeated `repeat` times when set) into the field of the form's valid input; result is ok or the field's error text. clientOnly cases are a 400 on the server: the body does not decode.",
+  "$comment": "Field validation cases, run by go test (backend/validate_test.go) and Vitest (frontend/src/validation.test.ts). A case puts value (repeated `repeat` times when set) into the field of the form's valid input, with the fields of `with` replaced too when set; result is ok or the field's error text. clientOnly cases are a 400 on the server: the body does not decode.",
   "valid": {
     "eventType": {
       "id": "intro-call",
       "title": "Знакомство",
       "description": "Короткий звонок.",
       "durationMinutes": 30
+    },
+    "workingTime": {
+      "days": ["mon", "tue", "wed", "thu", "fri"],
+      "from": "09:00",
+      "to": "18:00"
     }
   },
   "cases": [
@@ -47,6 +52,36 @@
     { "form": "eventType", "field": "durationMinutes", "value": 1261, "result": "Целое число минут от 5 до 1260" },
     { "form": "eventType", "field": "durationMinutes", "value": -30, "result": "Целое число минут от 5 до 1260" },
     { "form": "eventType", "field": "durationMinutes", "value": 30.5, "clientOnly": true, "result": "Целое число минут от 5 до 1260" },
-    { "form": "eventType", "field": "durationMinutes", "value": "", "clientOnly": true, "result": "Целое число минут от 5 до 1260" }
+    { "form": "eventType", "field": "durationMinutes", "value": "", "clientOnly": true, "result": "Целое число минут от 5 до 1260" },
+
+    { "form": "workingTime", "field": "days", "value": [], "result": "Выберите хотя бы один день" },
+    { "form": "workingTime", "field": "days", "value": ["sun"], "result": "ok" },
+    { "form": "workingTime", "field": "days", "value": ["fri", "mon", "fri"], "result": "ok" },
+    { "form": "workingTime", "field": "days", "value": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "result": "ok" },
+
+    { "form": "workingTime", "field": "from", "value": "03:00", "result": "ok" },
+    { "form": "workingTime", "field": "from", "value": "09:30", "result": "ok" },
+    { "form": "workingTime", "field": "from", "value": "23:30", "result": "ok" },
+    { "form": "workingTime", "field": "from", "value": "02:30", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "00:00", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "24:00", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "09:15", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "9:00", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "09:00:00", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": " 09:00", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+    { "form": "workingTime", "field": "from", "value": "", "result": "Время от 03:00 до 23:30 с шагом 30 минут" },
+
+    { "form": "workingTime", "field": "to", "value": "09:30", "result": "ok" },
+    { "form": "workingTime", "field": "to", "value": "18:30", "result": "ok" },
+    { "form": "workingTime", "field": "to", "value": "24:00", "result": "ok" },
+    { "form": "workingTime", "field": "to", "value": "09:00", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "08:30", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "24:30", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "18:15", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "23:59", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "", "result": "Время позже начала, до 24:00 с шагом 30 минут" },
+    { "form": "workingTime", "field": "to", "value": "01:00", "with": { "from": "02:00" }, "result": "ok" },
+    { "form": "workingTime", "field": "to", "value": "09:00", "with": { "from": "09:15" }, "result": "ok" },
+    { "form": "workingTime", "field": "to", "value": "24:30", "with": { "from": "02:00" }, "result": "Время позже начала, до 24:00 с шагом 30 минут" }
   ]
 }

@@ -14,6 +14,39 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for Weekday.
+const (
+	Fri Weekday = "fri"
+	Mon Weekday = "mon"
+	Sat Weekday = "sat"
+	Sun Weekday = "sun"
+	Thu Weekday = "thu"
+	Tue Weekday = "tue"
+	Wed Weekday = "wed"
+)
+
+// Valid indicates whether the value is a known member of the Weekday enum.
+func (e Weekday) Valid() bool {
+	switch e {
+	case Fri:
+		return true
+	case Mon:
+		return true
+	case Sat:
+		return true
+	case Sun:
+		return true
+	case Thu:
+		return true
+	case Tue:
+		return true
+	case Wed:
+		return true
+	default:
+		return false
+	}
+}
+
 // ApiError Ошибка API. Клиент выбирает ветку по code, message — для тех, кто вызывает API напрямую.
 type ApiError struct {
 	Code string `json:"code"`
@@ -36,8 +69,41 @@ type EventType struct {
 	Title string `json:"title"`
 }
 
+// Weekday defines model for Weekday.
+type Weekday string
+
+// WorkingTime Рабочее время владельца: одни часы на все рабочие дни, в его часовом поясе.
+type WorkingTime struct {
+	// Days Рабочие дни, хотя бы один. Порядок любой, повторы сводятся к одному дню; в ответе дни идут с понедельника.
+	Days []Weekday `json:"days"`
+
+	// From Начало рабочих часов: от 03:00 до 23:30, минуты :00 или :30.
+	From string `json:"from"`
+
+	// TimeZone Часовой пояс владельца, всегда America/New_York.
+	TimeZone string `json:"timeZone"`
+
+	// To Конец рабочих часов: позже from, не позже 24:00 (конец суток), минуты :00 или :30.
+	To string `json:"to"`
+}
+
+// WorkingTimeInput defines model for WorkingTimeInput.
+type WorkingTimeInput struct {
+	// Days Рабочие дни, хотя бы один. Порядок любой, повторы сводятся к одному дню; в ответе дни идут с понедельника.
+	Days []Weekday `json:"days"`
+
+	// From Начало рабочих часов: от 03:00 до 23:30, минуты :00 или :30.
+	From string `json:"from"`
+
+	// To Конец рабочих часов: позже from, не позже 24:00 (конец суток), минуты :00 или :30.
+	To string `json:"to"`
+}
+
 // CreateEventTypeJSONRequestBody defines body for CreateEventType for application/json ContentType.
 type CreateEventTypeJSONRequestBody = EventType
+
+// UpdateWorkingTimeJSONRequestBody defines body for UpdateWorkingTime for application/json ContentType.
+type UpdateWorkingTimeJSONRequestBody = WorkingTimeInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -47,6 +113,12 @@ type ServerInterface interface {
 
 	// (POST /api/event-types)
 	CreateEventType(w http.ResponseWriter, r *http.Request)
+
+	// (GET /api/working-time)
+	GetWorkingTime(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /api/working-time)
+	UpdateWorkingTime(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -77,6 +149,34 @@ func (siw *ServerInterfaceWrapper) CreateEventType(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateEventType(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkingTime operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkingTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkingTime(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkingTime operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkingTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkingTime(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -208,6 +308,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types", wrapper.ListEventTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/event-types", wrapper.CreateEventType)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/working-time", wrapper.GetWorkingTime)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/working-time", wrapper.UpdateWorkingTime)
 
 	return m
 }
@@ -283,6 +385,77 @@ func (response CreateEventType422JSONResponse) VisitCreateEventTypeResponse(w ht
 	return err
 }
 
+type GetWorkingTimeRequestObject struct {
+}
+
+type GetWorkingTimeResponseObject interface {
+	VisitGetWorkingTimeResponse(w http.ResponseWriter) error
+}
+
+type GetWorkingTime200JSONResponse WorkingTime
+
+func (response GetWorkingTime200JSONResponse) VisitGetWorkingTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkingTimeRequestObject struct {
+	Body *UpdateWorkingTimeJSONRequestBody
+}
+
+type UpdateWorkingTimeResponseObject interface {
+	VisitUpdateWorkingTimeResponse(w http.ResponseWriter) error
+}
+
+type UpdateWorkingTime200JSONResponse WorkingTime
+
+func (response UpdateWorkingTime200JSONResponse) VisitUpdateWorkingTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkingTime400JSONResponse ApiError
+
+func (response UpdateWorkingTime400JSONResponse) VisitUpdateWorkingTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkingTime422JSONResponse ApiError
+
+func (response UpdateWorkingTime422JSONResponse) VisitUpdateWorkingTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -291,6 +464,12 @@ type StrictServerInterface interface {
 
 	// (POST /api/event-types)
 	CreateEventType(ctx context.Context, request CreateEventTypeRequestObject) (CreateEventTypeResponseObject, error)
+
+	// (GET /api/working-time)
+	GetWorkingTime(ctx context.Context, request GetWorkingTimeRequestObject) (GetWorkingTimeResponseObject, error)
+
+	// (PUT /api/working-time)
+	UpdateWorkingTime(ctx context.Context, request UpdateWorkingTimeRequestObject) (UpdateWorkingTimeResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -383,6 +562,61 @@ func (sh *strictHandler) CreateEventType(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateEventTypeResponseObject); ok {
 		if err := validResponse.VisitCreateEventTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkingTime operation middleware
+func (sh *strictHandler) GetWorkingTime(w http.ResponseWriter, r *http.Request) {
+	var request GetWorkingTimeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorkingTime(ctx, request.(GetWorkingTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkingTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkingTimeResponseObject); ok {
+		if err := validResponse.VisitGetWorkingTimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWorkingTime operation middleware
+func (sh *strictHandler) UpdateWorkingTime(w http.ResponseWriter, r *http.Request) {
+	var request UpdateWorkingTimeRequestObject
+
+	var body UpdateWorkingTimeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateWorkingTime(ctx, request.(UpdateWorkingTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWorkingTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWorkingTimeResponseObject); ok {
+		if err := validResponse.VisitUpdateWorkingTimeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -52,4 +53,32 @@ func validateEventType(t api.EventType) (api.EventType, map[string]string) {
 		fields["durationMinutes"] = "Целое число минут от 5 до 1260"
 	}
 	return t, fields
+}
+
+var (
+	weekdays = []api.Weekday{api.Mon, api.Tue, api.Wed, api.Thu, api.Fri, api.Sat, api.Sun}
+	// HH:MM on :00 or :30; 24:00, the end of the day, only as the end
+	halfHour      = regexp.MustCompile(`^([01][0-9]|2[0-3]):[03]0$`)
+	halfHourOrEnd = regexp.MustCompile(`^(([01][0-9]|2[0-3]):[03]0|24:00)$`)
+)
+
+// validateWorkingTime returns w with its days as a set in week order and the field errors, empty when w is valid.
+// Unknown days are dropped here: the handler answers them with bad_request first.
+func validateWorkingTime(w api.WorkingTimeInput) (api.WorkingTimeInput, map[string]string) {
+	w.Days = slices.DeleteFunc(slices.Clone(weekdays), func(d api.Weekday) bool { return !slices.Contains(w.Days, d) })
+
+	fields := map[string]string{}
+	if len(w.Days) == 0 {
+		fields["days"] = "Выберите хотя бы один день"
+	}
+	// Zero-padded HH:MM strings compare in time order, so no parsing
+	fromOK := halfHour.MatchString(w.From) && w.From >= "03:00"
+	if !fromOK {
+		fields["from"] = "Время от 03:00 до 23:30 с шагом 30 минут"
+	}
+	// A wrong from has its own error, so to is not compared with it
+	if !halfHourOrEnd.MatchString(w.To) || fromOK && w.To <= w.From {
+		fields["to"] = "Время позже начала, до 24:00 с шагом 30 минут"
+	}
+	return w, fields
 }

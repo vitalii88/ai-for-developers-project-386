@@ -34,6 +34,45 @@ export type EventType = {
     durationMinutes: number;
 };
 
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/**
+ * Рабочее время владельца: одни часы на все рабочие дни, в его часовом поясе.
+ */
+export type WorkingTime = {
+    /**
+     * Рабочие дни, хотя бы один. Порядок любой, повторы сводятся к одному дню; в ответе дни идут с понедельника.
+     */
+    days: Array<Weekday>;
+    /**
+     * Начало рабочих часов: от 03:00 до 23:30, минуты :00 или :30.
+     */
+    from: string;
+    /**
+     * Конец рабочих часов: позже from, не позже 24:00 (конец суток), минуты :00 или :30.
+     */
+    to: string;
+    /**
+     * Часовой пояс владельца, всегда America/New_York.
+     */
+    timeZone: string;
+};
+
+export type WorkingTimeInput = {
+    /**
+     * Рабочие дни, хотя бы один. Порядок любой, повторы сводятся к одному дню; в ответе дни идут с понедельника.
+     */
+    days: Array<Weekday>;
+    /**
+     * Начало рабочих часов: от 03:00 до 23:30, минуты :00 или :30.
+     */
+    from: string;
+    /**
+     * Конец рабочих часов: позже from, не позже 24:00 (конец суток), минуты :00 или :30.
+     */
+    to: string;
+};
+
 export type ListEventTypesData = {
     body?: never;
     path?: never;
@@ -78,3 +117,48 @@ export type CreateEventTypeResponses = {
 };
 
 export type CreateEventTypeResponse = CreateEventTypeResponses[keyof CreateEventTypeResponses];
+
+export type GetWorkingTimeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/working-time';
+};
+
+export type GetWorkingTimeResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: WorkingTime;
+};
+
+export type GetWorkingTimeResponse = GetWorkingTimeResponses[keyof GetWorkingTimeResponses];
+
+export type UpdateWorkingTimeData = {
+    body: WorkingTimeInput;
+    path?: never;
+    query?: never;
+    url: '/api/working-time';
+};
+
+export type UpdateWorkingTimeErrors = {
+    /**
+     * Тело не JSON или у поля неверный тип: code bad_request.
+     */
+    400: ApiError;
+    /**
+     * Ошибки полей: code validation_failed, все поля разом в fields.
+     */
+    422: ApiError;
+};
+
+export type UpdateWorkingTimeError = UpdateWorkingTimeErrors[keyof UpdateWorkingTimeErrors];
+
+export type UpdateWorkingTimeResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: WorkingTime;
+};
+
+export type UpdateWorkingTimeResponse = UpdateWorkingTimeResponses[keyof UpdateWorkingTimeResponses];

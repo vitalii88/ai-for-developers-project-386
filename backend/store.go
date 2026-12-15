@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"path/filepath"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
 )
 
 // Numbered schema files; a new one gets the next number, applied ones never change
@@ -36,7 +40,11 @@ func openDB(dataDir string) (*sql.DB, error) {
 	return db, nil
 }
 
-// migrate applies the files numbered above PRAGMA user_version and seeds a new database
+// seeds write the starting data of the schema file with the same number, in the step that applies it,
+// so a database made before that file gets its data too; later starts leave the owner's data alone
+var seeds = map[int]func(*sql.Tx) error{1: seedEventTypes, 2: seedWorkingTime}
+
+// migrate applies the files numbered above PRAGMA user_version and their seeds
 func migrate(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
@@ -71,20 +79,60 @@ func migrate(db *sql.DB) error {
 		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", n)); err != nil {
 			return err
 		}
-	}
-	if version == 0 {
-		if err := seed(tx); err != nil {
-			return err
+		if seed := seeds[n]; seed != nil {
+			if err := seed(tx); err != nil {
+				return fmt.Errorf("%s seed: %w", name, err)
+			}
 		}
 	}
 	return tx.Commit()
 }
 
-// seed writes the starting data once, on an empty database; later starts leave the owner's data alone
-func seed(tx *sql.Tx) error {
+func seedEventTypes(tx *sql.Tx) error {
 	_, err := tx.Exec(
 		"INSERT INTO event_types (id, title, description, duration_minutes) VALUES (?, ?, ?, ?)",
 		"intro-call", "Знакомство", "Короткий звонок, чтобы познакомиться и обсудить вашу задачу.", 30,
 	)
 	return err
+}
+
+// Its own INSERT, not saveWorkingTime: it runs against the table as schema file 2 made it, whatever later files change
+func seedWorkingTime(tx *sql.Tx) error {
+	_, err := tx.Exec(
+		"INSERT INTO working_time (id, days, from_time, to_time) VALUES (1, ?, ?, ?)",
+		`["mon","tue","wed","thu","fri"]`, "09:00", "18:00",
+	)
+	return err
+}
+
+// ownerTimeZone is where the working hours and every date and time of the service are counted
+const ownerTimeZone = "America/New_York"
+
+// The database or a transaction: inside an open transaction, read through it, or the read waits for the
+// one connection the transaction holds
+type querier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// saveWorkingTime writes w as the one working time row; the caller validates it first
+func saveWorkingTime(ctx context.Context, q querier, w api.WorkingTimeInput) error {
+	days, err := json.Marshal(w.Days)
+	if err != nil {
+		return err
+	}
+	// A string, not []byte: the driver would bind bytes as a BLOB, which the STRICT TEXT column refuses
+	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO working_time (id, days, from_time, to_time) VALUES (1, ?, ?, ?)",
+		string(days), w.From, w.To)
+	return err
+}
+
+// loadWorkingTime reads the owner's working time, days in week order
+func loadWorkingTime(ctx context.Context, q querier) (api.WorkingTime, error) {
+	w := api.WorkingTime{TimeZone: ownerTimeZone}
+	var days string
+	if err := q.QueryRowContext(ctx, "SELECT days, from_time, to_time FROM working_time").Scan(&days, &w.From, &w.To); err != nil {
+		return w, err
+	}
+	return w, json.Unmarshal([]byte(days), &w.Days)
 }
