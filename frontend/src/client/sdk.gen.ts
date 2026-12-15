@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetEventTypeData, GetEventTypeErrors, GetEventTypeResponses, GetWorkingTimeData, GetWorkingTimeResponses, ListEventTypesData, ListEventTypesResponses, ListSlotsData, ListSlotsErrors, ListSlotsResponses, UpdateWorkingTimeData, UpdateWorkingTimeErrors, UpdateWorkingTimeResponses } from './types.gen';
+import type { CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetEventTypeData, GetEventTypeErrors, GetEventTypeResponses, GetWorkingTimeData, GetWorkingTimeResponses, ListEventTypesData, ListEventTypesResponses, ListSlotsData, ListSlotsErrors, ListSlotsResponses, ListUpcomingBookingsData, ListUpcomingBookingsResponses, UpdateWorkingTimeData, UpdateWorkingTimeErrors, UpdateWorkingTimeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -53,6 +53,11 @@ export const createBooking = <ThrowOnError extends boolean = false>(options: Opt
  * 14 дней окна записи, первый — сегодня по дате владельца.
  */
 export const listSlots = <ThrowOnError extends boolean = false>(options: Options<ListSlotsData, ThrowOnError>): RequestResult<ListSlotsResponses, ListSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListSlotsResponses, ListSlotsErrors, ThrowOnError>({ url: '/api/event-types/{id}/slots', ...options });
+
+/**
+ * Записи всех типов, которые ещё не закончились по часам сервера, ближайшая первой. Рабочее время их не отбирает.
+ */
+export const listUpcomingBookings = <ThrowOnError extends boolean = false>(options?: Options<ListUpcomingBookingsData, ThrowOnError>): RequestResult<ListUpcomingBookingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListUpcomingBookingsResponses, unknown, ThrowOnError>({ url: '/api/upcoming-bookings', ...options });
 
 export const getWorkingTime = <ThrowOnError extends boolean = false>(options?: Options<GetWorkingTimeData, ThrowOnError>): RequestResult<GetWorkingTimeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWorkingTimeResponses, unknown, ThrowOnError>({ url: '/api/working-time', ...options });
 

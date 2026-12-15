@@ -34,12 +34,18 @@ func startServer(t *testing.T, dataDir string) (*httptest.Server, *sql.DB) {
 // startServerWithFrontend also serves the built frontend from staticDir
 func startServerWithFrontend(t *testing.T, dataDir, staticDir string) (*httptest.Server, *sql.DB) {
 	t.Helper()
+	return startServerWithClock(t, dataDir, staticDir, func() time.Time { return testNow })
+}
+
+// startServerWithClock asks now for the server's time on every request, so a test can move it
+func startServerWithClock(t *testing.T, dataDir, staticDir string, now func() time.Time) (*httptest.Server, *sql.DB) {
+	t.Helper()
 	db, err := openDB(dataDir)
 	if err != nil {
 		t.Fatalf("open database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	srv := httptest.NewServer(newHandler(db, staticDir, func() time.Time { return testNow }))
+	srv := httptest.NewServer(newHandler(db, staticDir, now))
 	t.Cleanup(srv.Close)
 	return srv, db
 }

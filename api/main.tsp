@@ -139,6 +139,11 @@ op createBooking(@path id: string, @body body: BookingInput): {
   @body body: Booking;
 } | BadRequest | NotFound | Conflict | ValidationFailed;
 
+@doc("Записи всех типов, которые ещё не закончились по часам сервера, ближайшая первой. Рабочее время их не отбирает.")
+@route("/upcoming-bookings")
+@get
+op listUpcomingBookings(): Booking[];
+
 enum Weekday {
   mon,
   tue,
