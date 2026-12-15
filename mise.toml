@@ -43,6 +43,11 @@ description = "Start the backend (:8080) and frontend (:5173) in the background;
 depends = ["deps"]
 run = "mise daemons start"
 
+[tasks.generate]
+description = "Regenerate OpenAPI, the TS client and the Go server code from the TypeSpec contract"
+depends = ["deps"]
+run = "make generate"
+
 [tasks.setup]
 description = "Install the Node tools and the git hooks"
 depends = ["deps"]

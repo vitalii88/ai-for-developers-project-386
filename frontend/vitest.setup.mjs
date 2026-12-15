@@ -1,8 +1,16 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { client } from './src/client/client.gen.ts';
 
 // Testing Library cleans up by itself only when Vitest globals are on; they are off here
 afterEach(cleanup);
+
+// Node cannot build a Request from a relative URL, so the generated client gets an origin in tests.
+// Each test sets the response it needs; a test that forgets fails instead of reusing the last one.
+client.setConfig({ baseUrl: 'http://localhost' });
+beforeEach(() => {
+  client.setConfig({ fetch: () => Promise.reject(new Error('this test set no fetch response')) });
+});
 
 // jsdom lacks these browser APIs and Mantine needs them (https://mantine.dev/guides/vitest/)
 const { getComputedStyle } = window;

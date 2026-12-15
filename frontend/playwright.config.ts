@@ -1,0 +1,35 @@
+import { defineConfig } from '@playwright/test'
+
+// Not the dev servers' 8080 and 5173, so the run works next to mise run dev.
+// A busy port fails the run (reuseExistingServer: false): the tests must never write to the dev database.
+const API_PORT = 18080
+const WEB_PORT = 15173
+
+export default defineConfig({
+  testDir: './e2e',
+  // One server and one database: bookings of any type conflict, so tests must not run side by side
+  workers: 1,
+  reporter: 'list',
+  use: { baseURL: `http://localhost:${WEB_PORT}` },
+  webServer: [
+    {
+      name: 'api',
+      cwd: '../backend',
+      // The binary runs in a new temp dir, so its data/ starts empty; the trap removes the dir on shutdown
+      command: `dir=$(mktemp -d) && trap 'rm -rf "$dir"' EXIT TERM && go build -o "$dir/server" . && (cd "$dir" && exec ./server)`,
+      env: { PORT: String(API_PORT) },
+      url: `http://127.0.0.1:${API_PORT}/api/event-types`,
+      reuseExistingServer: false,
+      // A cold build compiles the SQLite driver, which takes a while
+      timeout: 300_000,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    },
+    {
+      name: 'web',
+      command: `npx --no -- vite --port ${WEB_PORT} --strictPort`,
+      env: { API_PROXY: `http://127.0.0.1:${API_PORT}` },
+      url: `http://localhost:${WEB_PORT}/`,
+      reuseExistingServer: false,
+    },
+  ],
+})

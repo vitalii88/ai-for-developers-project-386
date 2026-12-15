@@ -7,7 +7,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Hey API generates src/client and overwrites hand edits on regeneration; tsc still type-checks it
+  globalIgnores(['dist', 'src/client']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

@@ -1,7 +1,7 @@
 import '@mantine/core/styles.css'
 
-import { Anchor, Box, Button, Container, Group, MantineProvider } from '@mantine/core'
-import { Link, Outlet } from 'react-router'
+import { Anchor, Box, Button, Container, Group, Loader, MantineProvider } from '@mantine/core'
+import { Link, Outlet, useNavigation } from 'react-router'
 
 function Logo() {
   return (
@@ -17,6 +17,8 @@ function Logo() {
 }
 
 export default function Layout() {
+  const navigation = useNavigation()
+
   return (
     <MantineProvider>
       {/* The grid gives <main> all the height left under the header, whatever the header's height */}
@@ -31,6 +33,8 @@ export default function Layout() {
                 </Group>
               </Anchor>
               <Group component="nav" gap="lg">
+                {/* The old page stays until the next one's loader finishes; this shows it is on the way */}
+                {navigation.state === 'loading' && <Loader size="xs" />}
                 <Button component={Link} to="/book" color="yellow" autoContrast>
                   Записаться
                 </Button>
