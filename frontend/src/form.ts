@@ -4,7 +4,7 @@ import type { ApiError } from './client'
 import type { FieldErrors } from './validation'
 
 // What a form's action returns: the saved object, field errors, why a slot cannot be booked, or a failed send
-export type Sent<T> =
+export type Answer<T> =
   | { saved: T }
   | { fields: Record<string, string> }
   | { code: 'conflict' | 'slot_unavailable' }
@@ -33,7 +33,7 @@ export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>
 // errors as the user types, and the server's for a field until the user changes that field.
 // The form is sent as JSON to the action of the route it is on, without a navigation.
 export function useForm<V extends Record<string, string | number | string[]>, T>(empty: V, validate: (values: V) => FieldErrors<V>) {
-  const fetcher = useFetcher<Sent<T>>()
+  const fetcher = useFetcher<Answer<T>>()
   const [values, setValues] = useState(empty)
   const [submitted, setSubmitted] = useState(false)
   const [sent, setSent] = useState<V>() // the values the server answered about
