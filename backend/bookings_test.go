@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/vitalii88/ai-for-developers-project-386/backend/api"
@@ -199,6 +200,11 @@ func TestBookingWithoutACommentHasNoCommentField(t *testing.T) {
 	}
 }
 
+// attempt is a booking a test tries to make: the type and the start as HH:MM on Monday 14 December
+type attempt struct{ eventTypeID, start string }
+
+func monday(hhmm string) string { return "2026-12-14T" + hhmm + ":00-05:00" }
+
 // tryBooking sends a booking of a guest and returns the status and the body, whatever they are; safe in goroutines
 func tryBooking(srv *httptest.Server, eventTypeID, start string) (int, string, error) {
 	resp, err := http.Post(bookingsURL(srv, eventTypeID), "application/json",
@@ -214,7 +220,6 @@ func tryBooking(srv *httptest.Server, eventTypeID, start string) (int, string, e
 // The rule of busy time, booking after booking. The second order catches a check that only asks whether the new
 // start falls inside an existing booking.
 func TestOverlappingBookingIsAConflictAndTouchingIsNot(t *testing.T) {
-	type attempt struct{ eventTypeID, start string }
 	for _, tc := range []struct {
 		name          string
 		first, second attempt
@@ -228,7 +233,6 @@ func TestOverlappingBookingIsAConflictAndTouchingIsNot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, _ := startServer(t, t.TempDir())
 			createType(t, srv, "hour", 60)
-			monday := func(hhmm string) string { return "2026-12-14T" + hhmm + ":00-05:00" }
 			bookAt(t, srv, tc.first.eventTypeID, monday(tc.first.start))
 
 			status, body, err := tryBooking(srv, tc.second.eventTypeID, monday(tc.second.start))
@@ -240,6 +244,66 @@ func TestOverlappingBookingIsAConflictAndTouchingIsNot(t *testing.T) {
 			_ = json.Unmarshal([]byte(body), &got)
 			if status != tc.wantStatus || status == http.StatusConflict && got.Code != "conflict" {
 				t.Fatalf("second booking: %d %s, want %d", status, body, tc.wantStatus)
+			}
+		})
+	}
+}
+
+// Requests that come at once still meet the rule: the check and the insert are one transaction
+func TestSimultaneousOverlappingBookingsLetExactlyOneThrough(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		attempts []attempt
+	}{
+		{"10 guests book the same slot", slices.Repeat([]attempt{{"intro-call", "10:00"}}, 10)},
+		{"60 min at 10:00 and 30 min at 10:30", []attempt{{"hour", "10:00"}, {"intro-call", "10:30"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, db := startServer(t, t.TempDir())
+			createType(t, srv, "hour", 60)
+
+			type answer struct {
+				status int
+				body   string
+				err    error
+			}
+			answers := make(chan answer, len(tc.attempts))
+			signal := make(chan struct{})
+			var wg sync.WaitGroup
+			for _, a := range tc.attempts {
+				wg.Go(func() {
+					<-signal
+					status, body, err := tryBooking(srv, a.eventTypeID, monday(a.start))
+					answers <- answer{status, body, err}
+				})
+			}
+			close(signal)
+			wg.Wait()
+			close(answers)
+
+			created := 0
+			for a := range answers {
+				var got api.ApiError
+				_ = json.Unmarshal([]byte(a.body), &got)
+				switch {
+				case a.err != nil:
+					t.Error(a.err)
+				case a.status == http.StatusCreated:
+					created++
+				case a.status != http.StatusConflict || got.Code != "conflict":
+					t.Errorf("answer %d %s, want 201 or 409 conflict", a.status, a.body)
+				}
+			}
+			if created != 1 {
+				t.Errorf("%d bookings created, want exactly 1", created)
+			}
+			// Only these requests write bookings, so one row means no two booked intervals overlap
+			var rows int
+			if err := db.QueryRow("SELECT COUNT(*) FROM bookings").Scan(&rows); err != nil {
+				t.Fatal(err)
+			}
+			if rows != 1 {
+				t.Fatalf("%d bookings in the database, want 1", rows)
 			}
 		})
 	}
