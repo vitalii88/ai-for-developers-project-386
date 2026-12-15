@@ -64,6 +64,21 @@ function AllTypesLink() {
 
 const noBooking: BookingValues = { start: '', name: '', email: '', comment: '' }
 
+// The type, the date and the time of a booking: the success screen and the owner's upcoming bookings show them alike
+export function BookedSlot({ eventType, start, end }: { eventType: EventType; start: string; end: string }) {
+  return (
+    <>
+      <Text fw={500}>
+        {eventType.title}, {eventType.durationMinutes} мин
+      </Text>
+      <Text>{instantDayName.format(new Date(start))}</Text>
+      <Text>
+        {time.format(new Date(start))}–{time.format(new Date(end))}
+      </Text>
+    </>
+  )
+}
+
 // Replaces the whole page; the path stays, so Layout does not move the focus and the screen does
 function Confirmation({
   booking,
@@ -81,13 +96,7 @@ function Confirmation({
     <Container size="lg" py="xl">
       <MainHeading ref={heading}>Запись подтверждена. До встречи!</MainHeading>
       <Stack mt="md" gap="xs">
-        <Text fw={500}>
-          {eventType.title}, {eventType.durationMinutes} мин
-        </Text>
-        <Text>{instantDayName.format(new Date(booking.start))}</Text>
-        <Text>
-          {time.format(new Date(booking.start))}–{time.format(new Date(booking.end))}
-        </Text>
+        <BookedSlot eventType={eventType} start={booking.start} end={booking.end} />
         <Text size="sm" c="gray.7">
           Время указано по Нью-Йорку
         </Text>

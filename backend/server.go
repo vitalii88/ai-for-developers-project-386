@@ -155,6 +155,14 @@ func (s server) CreateBooking(ctx context.Context, req api.CreateBookingRequestO
 	}, nil
 }
 
+func (s server) ListUpcomingBookings(ctx context.Context, _ api.ListUpcomingBookingsRequestObject) (api.ListUpcomingBookingsResponseObject, error) {
+	list, err := loadUpcomingBookings(ctx, s.db, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return api.ListUpcomingBookings200JSONResponse(list), nil
+}
+
 func (s server) GetWorkingTime(ctx context.Context, _ api.GetWorkingTimeRequestObject) (api.GetWorkingTimeResponseObject, error) {
 	w, err := loadWorkingTime(ctx, s.db)
 	if err != nil {

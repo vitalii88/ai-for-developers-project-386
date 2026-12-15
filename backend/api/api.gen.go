@@ -169,6 +169,9 @@ type ServerInterface interface {
 	// (GET /api/event-types/{id}/slots)
 	ListSlots(w http.ResponseWriter, r *http.Request, id string)
 
+	// (GET /api/upcoming-bookings)
+	ListUpcomingBookings(w http.ResponseWriter, r *http.Request)
+
 	// (GET /api/working-time)
 	GetWorkingTime(w http.ResponseWriter, r *http.Request)
 
@@ -282,6 +285,20 @@ func (siw *ServerInterfaceWrapper) ListSlots(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListSlots(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpcomingBookings operation middleware
+func (siw *ServerInterfaceWrapper) ListUpcomingBookings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpcomingBookings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -444,6 +461,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types/{id}", wrapper.GetEventType)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/event-types/{id}/bookings", wrapper.CreateBooking)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/event-types/{id}/slots", wrapper.ListSlots)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/upcoming-bookings", wrapper.ListUpcomingBookings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/working-time", wrapper.GetWorkingTime)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/working-time", wrapper.UpdateWorkingTime)
 
@@ -672,6 +690,27 @@ func (response ListSlots404JSONResponse) VisitListSlotsResponse(w http.ResponseW
 	return err
 }
 
+type ListUpcomingBookingsRequestObject struct {
+}
+
+type ListUpcomingBookingsResponseObject interface {
+	VisitListUpcomingBookingsResponse(w http.ResponseWriter) error
+}
+
+type ListUpcomingBookings200JSONResponse []Booking
+
+func (response ListUpcomingBookings200JSONResponse) VisitListUpcomingBookingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkingTimeRequestObject struct {
 }
 
@@ -760,6 +799,9 @@ type StrictServerInterface interface {
 
 	// (GET /api/event-types/{id}/slots)
 	ListSlots(ctx context.Context, request ListSlotsRequestObject) (ListSlotsResponseObject, error)
+
+	// (GET /api/upcoming-bookings)
+	ListUpcomingBookings(ctx context.Context, request ListUpcomingBookingsRequestObject) (ListUpcomingBookingsResponseObject, error)
 
 	// (GET /api/working-time)
 	GetWorkingTime(ctx context.Context, request GetWorkingTimeRequestObject) (GetWorkingTimeResponseObject, error)
@@ -943,6 +985,30 @@ func (sh *strictHandler) ListSlots(w http.ResponseWriter, r *http.Request, id st
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListSlotsResponseObject); ok {
 		if err := validResponse.VisitListSlotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUpcomingBookings operation middleware
+func (sh *strictHandler) ListUpcomingBookings(w http.ResponseWriter, r *http.Request) {
+	var request ListUpcomingBookingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListUpcomingBookings(ctx, request.(ListUpcomingBookingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUpcomingBookings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUpcomingBookingsResponseObject); ok {
+		if err := validResponse.VisitListUpcomingBookingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

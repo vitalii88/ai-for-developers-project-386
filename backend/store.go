@@ -144,6 +144,32 @@ func loadBookedTime(ctx context.Context, q querier, now time.Time) ([]interval, 
 	return booked, rows.Err()
 }
 
+// loadUpcomingBookings reads the bookings of every type that end after now, the same ones as loadBookedTime,
+// with their types, earliest first
+func loadUpcomingBookings(ctx context.Context, q querier, now time.Time) ([]api.Booking, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT b.start_time, b.end_time, b.name, b.email, b.comment, t.id, t.title, t.description, t.duration_minutes
+		FROM bookings b JOIN event_types t ON t.id = b.event_type_id
+		WHERE b.end_time > ? ORDER BY b.start_time`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	list := []api.Booking{} // [] rather than null when there are none
+	for rows.Next() {
+		var b api.Booking
+		var start, end int64
+		t := &b.EventType
+		if err := rows.Scan(&start, &end, &b.Name, &b.Email, &b.Comment, &t.Id, &t.Title, &t.Description, &t.DurationMinutes); err != nil {
+			return nil, err
+		}
+		b.Start, b.End = time.Unix(start, 0).In(ownerLocation), time.Unix(end, 0).In(ownerLocation)
+		list = append(list, b)
+	}
+	return list, rows.Err()
+}
+
 // saveWorkingTime writes w as the one working time row; the caller validates it first
 func saveWorkingTime(ctx context.Context, q querier, w api.WorkingTimeInput) error {
 	days, err := json.Marshal(w.Days)

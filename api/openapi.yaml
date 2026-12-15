@@ -141,6 +141,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/upcoming-bookings:
+    get:
+      operationId: listUpcomingBookings
+      description: Записи всех типов, которые ещё не закончились по часам сервера, ближайшая первой. Рабочее время их не отбирает.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
   /api/working-time:
     get:
       operationId: getWorkingTime

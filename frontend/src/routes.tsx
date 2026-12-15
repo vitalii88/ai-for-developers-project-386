@@ -11,6 +11,7 @@ import {
   getWorkingTime,
   listEventTypes,
   listSlots,
+  listUpcomingBookings,
   updateWorkingTime,
 } from './client'
 import EventTypesPage from './EventTypesPage'
@@ -18,8 +19,8 @@ import { send } from './form'
 import HomePage from './HomePage'
 import Layout from './Layout'
 import LoadError from './LoadError'
-import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
+import UpcomingBookingsPage from './UpcomingBookingsPage'
 
 // throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
 const loadEventTypes = async () => (await listEventTypes({ throwOnError: true })).data
@@ -62,7 +63,11 @@ export const routes: RouteObject[] = [
             path: 'admin',
             Component: AdminLayout,
             children: [
-              { index: true, element: <MainHeading>Предстоящие записи</MainHeading> },
+              {
+                index: true,
+                loader: async () => (await listUpcomingBookings({ throwOnError: true })).data,
+                Component: UpcomingBookingsPage,
+              },
               {
                 path: 'event-types',
                 loader: loadEventTypes,
