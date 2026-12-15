@@ -16,7 +16,10 @@ type server struct {
 	now func() time.Time
 }
 
-var notFound = api.ApiError{Code: "not_found", Message: "Не найдено"}
+var (
+	notFound  = api.ApiError{Code: "not_found", Message: "Не найдено"}
+	malformed = api.ApiError{Code: "bad_request", Message: "Некорректный запрос"}
+)
 
 func (s server) ListEventTypes(ctx context.Context, _ api.ListEventTypesRequestObject) (api.ListEventTypesResponseObject, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id, title, description, duration_minutes FROM event_types ORDER BY rowid")
@@ -174,7 +177,7 @@ func (s server) GetWorkingTime(ctx context.Context, _ api.GetWorkingTimeRequestO
 func (s server) UpdateWorkingTime(ctx context.Context, req api.UpdateWorkingTimeRequestObject) (api.UpdateWorkingTimeResponseObject, error) {
 	// The decoder takes any string as a weekday; an unknown one is a malformed request, as a wrong type is
 	if slices.ContainsFunc(req.Body.Days, func(d api.Weekday) bool { return !d.Valid() }) {
-		return api.UpdateWorkingTime400JSONResponse{Code: "bad_request", Message: "Некорректный запрос"}, nil
+		return api.UpdateWorkingTime400JSONResponse(malformed), nil
 	}
 	w, fields := validateWorkingTime(*req.Body)
 	if len(fields) > 0 {
