@@ -1,8 +1,15 @@
 import '@mantine/core/styles.css'
 
-import { Anchor, Box, Button, Container, Group, Loader, MantineProvider } from '@mantine/core'
+import { Anchor, Box, Button, Container, Group, Loader, MantineProvider, type CSSVariablesResolver } from '@mantine/core'
 import { useEffect, useRef } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
+
+// Mantine's error red.6 (3.3:1) and dimmed gray.6 (3.3:1) fail WCAG AA on white: field errors and hints get red.8 (4.5:1) and gray.7
+const accessibleColors: CSSVariablesResolver = () => ({
+  variables: {},
+  light: { '--mantine-color-error': 'var(--mantine-color-red-8)', '--mantine-color-dimmed': 'var(--mantine-color-gray-7)' },
+  dark: {},
+})
 
 function Logo() {
   return (
@@ -32,7 +39,7 @@ export default function Layout() {
   }, [pathname])
 
   return (
-    <MantineProvider>
+    <MantineProvider cssVariablesResolver={accessibleColors}>
       {/* The grid gives <main> all the height left under the header, whatever the header's height */}
       <Box mih="100dvh" style={{ display: 'grid', gridTemplateRows: 'auto 1fr' }}>
         <header style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}>

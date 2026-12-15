@@ -20,7 +20,7 @@ export type ApiError = {
 
 export type EventType = {
     /**
-     * Slug: строчные латинские буквы и цифры, дефис только между ними.
+     * Slug: строчные латинские буквы и цифры, дефис только между ними. Пробелы по краям обрезаются.
      */
     id: string;
     /**
@@ -49,3 +49,32 @@ export type ListEventTypesResponses = {
 };
 
 export type ListEventTypesResponse = ListEventTypesResponses[keyof ListEventTypesResponses];
+
+export type CreateEventTypeData = {
+    body: EventType;
+    path?: never;
+    query?: never;
+    url: '/api/event-types';
+};
+
+export type CreateEventTypeErrors = {
+    /**
+     * Тело не JSON или у поля неверный тип: code bad_request.
+     */
+    400: ApiError;
+    /**
+     * Ошибки полей: code validation_failed, все поля разом в fields.
+     */
+    422: ApiError;
+};
+
+export type CreateEventTypeError = CreateEventTypeErrors[keyof CreateEventTypeErrors];
+
+export type CreateEventTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: EventType;
+};
+
+export type CreateEventTypeResponse = CreateEventTypeResponses[keyof CreateEventTypeResponses];

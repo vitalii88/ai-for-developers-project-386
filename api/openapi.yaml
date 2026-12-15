@@ -18,6 +18,35 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventType'
+    post:
+      operationId: createEventType
+      description: Создаёт тип события. Повтор id — ошибка поля id, а не конфликт.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '400':
+          description: 'Тело не JSON или у поля неверный тип: code bad_request.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибки полей: code validation_failed, все поля разом в fields.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventType'
 components:
   schemas:
     ApiError:
@@ -48,7 +77,7 @@ components:
           type: string
           maxLength: 50
           pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-          description: 'Slug: строчные латинские буквы и цифры, дефис только между ними.'
+          description: 'Slug: строчные латинские буквы и цифры, дефис только между ними. Пробелы по краям обрезаются.'
         title:
           type: string
           minLength: 1

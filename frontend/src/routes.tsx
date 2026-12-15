@@ -1,13 +1,18 @@
 import { Anchor, Center, Loader } from '@mantine/core'
 import { Link, type RouteObject } from 'react-router'
+import AdminEventTypesPage from './AdminEventTypesPage'
 import AdminLayout from './AdminLayout'
-import { listEventTypes } from './client'
+import { createEventType, listEventTypes } from './client'
 import EventTypesPage from './EventTypesPage'
+import { send } from './form'
 import HomePage from './HomePage'
 import Layout from './Layout'
 import LoadError from './LoadError'
 import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
+
+// throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
+const loadEventTypes = async () => (await listEventTypes({ throwOnError: true })).data
 
 export const routes: RouteObject[] = [
   {
@@ -23,18 +28,18 @@ export const routes: RouteObject[] = [
         ErrorBoundary: LoadError,
         children: [
           { index: true, Component: HomePage },
-          {
-            path: 'book',
-            // throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
-            loader: async () => (await listEventTypes({ throwOnError: true })).data,
-            Component: EventTypesPage,
-          },
+          { path: 'book', loader: loadEventTypes, Component: EventTypesPage },
           {
             path: 'admin',
             Component: AdminLayout,
             children: [
               { index: true, element: <MainHeading>Предстоящие записи</MainHeading> },
-              { path: 'event-types', element: <MainHeading>Типы событий</MainHeading> },
+              {
+                path: 'event-types',
+                loader: loadEventTypes,
+                action: async ({ request }) => send(async () => createEventType({ body: await request.json() })),
+                Component: AdminEventTypesPage,
+              },
               { path: 'working-time', element: <MainHeading>Рабочее время</MainHeading> },
             ],
           },
