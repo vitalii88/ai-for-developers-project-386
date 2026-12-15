@@ -446,7 +446,7 @@ test('saving sends the chosen days and hours, and the form keeps them when the p
   expect([hours('От'), hours('До')]).toEqual(['10:00', '24:00'])
 })
 
-test('a field error from the server shows under its field until the owner changes it', async () => {
+test('a working time field error from the server shows under its field until the owner changes it', async () => {
   serveWorkingTime(() =>
     Response.json(
       { code: 'validation_failed', message: 'Проверьте поля', fields: { to: toError } } satisfies ApiError,
