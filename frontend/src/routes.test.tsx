@@ -553,6 +553,38 @@ test('the booking page shows the type, says the time is New York time and lays o
   ])
 })
 
+test('the calendar draws the full weeks the window touches: days outside it are inactive, like a day without slots', async () => {
+  // Wednesday 16 December to Tuesday 29 December
+  const free = { start: '2026-12-16T14:00:00Z', end: '2026-12-16T14:30:00Z', free: true }
+  serveBooking(introCall, windowOf({ '2026-12-16': [free] }, 16))
+  renderAt('/book/intro-call')
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+  const days = screen.getAllByRole('button', { name: /^\S+, \d+ \S+/ }) as HTMLButtonElement[]
+  const labels = days.map((day) => day.getAttribute('aria-label'))
+  expect(labels).toHaveLength(21)
+  expect(labels.slice(0, 3)).toEqual(['понедельник, 14 декабря', 'вторник, 15 декабря', 'среда, 16 декабря, 1 св.'])
+  expect(labels.slice(-6)).toEqual([
+    'вторник, 29 декабря',
+    'среда, 30 декабря',
+    'четверг, 31 декабря',
+    'пятница, 1 января',
+    'суббота, 2 января',
+    'воскресенье, 3 января',
+  ])
+  expect(days.filter((day) => !day.disabled)).toHaveLength(1)
+  expect(days[0].textContent).toBe('14')
+  expect(days[20].textContent).toBe('3')
+})
+
+test('a window from Monday to Sunday gets no days before or after it', async () => {
+  serveBooking(introCall)
+  renderAt('/book/intro-call')
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+  expect(screen.getAllByRole('button', { name: /^\S+, \d+ \S+/ })).toHaveLength(14)
+})
+
 test('a day shows how many free slots it has, and a day without free slots is inactive', async () => {
   serveBooking(introCall)
   renderAt('/book/intro-call')
