@@ -26,7 +26,7 @@ const instantDayName = new Intl.DateTimeFormat('ru-RU', {
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 // White on the default blue.6 is 3.6:1, under WCAG AA; on blue.8 it is 5:1
-const chosen = 'blue.8'
+const filledColor = 'blue.8'
 
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
@@ -71,7 +71,7 @@ function Confirmation({
           {booking.name}, {booking.email}
         </Text>
       </Stack>
-      <Button mt="lg" onClick={onBookAgain}>
+      <Button mt="lg" color={filledColor} onClick={onBookAgain}>
         Записаться ещё
       </Button>
     </Container>
@@ -131,8 +131,14 @@ export default function BookingPage() {
         Время указано по Нью-Йорку
       </Text>
 
-      {/* start: the calendar keeps its height beside a long slot list */}
-      <SimpleGrid mt="lg" cols={{ base: 1, sm: 2 }} spacing="xl" style={{ alignItems: 'start' }}>
+      {/* start: the calendar keeps its height beside a long slot list. The slot list spans both rows, so on a wide
+          screen the form comes in under the calendar, in view, and on a narrow one after the slots. */}
+      <SimpleGrid
+        mt="lg"
+        cols={{ base: 1, sm: 2 }}
+        spacing="xl"
+        style={{ alignItems: 'start', gridTemplateRows: 'auto 1fr' }}
+      >
         <SimpleGrid cols={7} spacing={4} verticalSpacing={4}>
           {weekdays.map((weekday) => (
             // Each day's button names its weekday in full
@@ -150,7 +156,7 @@ export default function BookingPage() {
               <Button
                 key={day.date}
                 variant={day.date === chosenDate ? 'filled' : 'default'}
-                color={chosen}
+                color={filledColor}
                 disabled={free === 0}
                 aria-pressed={day.date === chosenDate}
                 aria-label={free > 0 ? `${name}, ${free} св.` : name}
@@ -184,70 +190,69 @@ export default function BookingPage() {
           </Box>
         ) : (
           chosenDay && (
-            <Stack gap="xs">
-              {/* «Записаться ещё» brings the focus back here */}
-              <Stack
-                ref={slotList}
-                tabIndex={-1}
-                role="group"
-                aria-label={`Слоты, ${dayName.format(new Date(chosenDay.date))}`}
-                gap="xs"
-              >
-                {chosenDay.slots.map((slot) => {
-                  const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
-                  const status = slot.free ? 'Свободно' : 'Занято'
-                  return (
-                    <Button
-                      key={slot.start}
-                      fullWidth
-                      justify="space-between"
-                      variant={slot.start === form.values.start ? 'filled' : 'default'}
-                      color={chosen}
-                      disabled={!slot.free}
-                      aria-pressed={slot.start === form.values.start}
-                      aria-label={`${range}, ${status}`}
-                      rightSection={status}
-                      onClick={() => form.setField('start', slot.start)}
-                    >
-                      {range}
-                    </Button>
-                  )
-                })}
-              </Stack>
-              {form.values.start && (
-                <form onSubmit={form.onSubmit}>
-                  <Stack mt="md">
-                    <TextInput
-                      label="Имя"
-                      autoComplete="name"
-                      value={form.values.name}
-                      onChange={(event) => form.setField('name', event.currentTarget.value)}
-                      error={form.errors.name}
-                    />
-                    <TextInput
-                      label="Email"
-                      autoComplete="email"
-                      value={form.values.email}
-                      onChange={(event) => form.setField('email', event.currentTarget.value)}
-                      error={form.errors.email}
-                    />
-                    <Textarea
-                      label="Комментарий"
-                      description="Необязательно. О чём хотите поговорить?"
-                      autosize
-                      minRows={3}
-                      value={form.values.comment}
-                      onChange={(event) => form.setField('comment', event.currentTarget.value)}
-                      error={form.errors.comment}
-                    />
-                    <FormSubmit busy={form.busy} failed={form.failed}>
-                      Записаться
-                    </FormSubmit>
-                  </Stack>
-                </form>
-              )}
+            // «Записаться ещё» brings the focus back here
+            <Stack
+              ref={slotList}
+              tabIndex={-1}
+              role="group"
+              aria-label={`Слоты, ${dayName.format(new Date(chosenDay.date))}`}
+              gap="xs"
+              style={{ gridRow: 'span 2' }}
+            >
+              {chosenDay.slots.map((slot) => {
+                const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
+                const status = slot.free ? 'Свободно' : 'Занято'
+                return (
+                  <Button
+                    key={slot.start}
+                    fullWidth
+                    justify="space-between"
+                    variant={slot.start === form.values.start ? 'filled' : 'default'}
+                    color={filledColor}
+                    disabled={!slot.free}
+                    aria-pressed={slot.start === form.values.start}
+                    aria-label={`${range}, ${status}`}
+                    rightSection={status}
+                    onClick={() => form.setField('start', slot.start)}
+                  >
+                    {range}
+                  </Button>
+                )
+              })}
             </Stack>
           )
+        )}
+        {chosenDay && form.values.start && (
+          <form onSubmit={form.onSubmit}>
+            <Stack>
+              <TextInput
+                label="Имя"
+                autoComplete="name"
+                value={form.values.name}
+                onChange={(event) => form.setField('name', event.currentTarget.value)}
+                error={form.errors.name}
+              />
+              <TextInput
+                label="Email"
+                autoComplete="email"
+                value={form.values.email}
+                onChange={(event) => form.setField('email', event.currentTarget.value)}
+                error={form.errors.email}
+              />
+              <Textarea
+                label="Комментарий"
+                description="Необязательно. О чём хотите поговорить?"
+                autosize
+                minRows={3}
+                value={form.values.comment}
+                onChange={(event) => form.setField('comment', event.currentTarget.value)}
+                error={form.errors.comment}
+              />
+              <FormSubmit busy={form.busy} failed={form.failed}>
+                Записаться
+              </FormSubmit>
+            </Stack>
+          </form>
         )}
       </SimpleGrid>
     </Container>
