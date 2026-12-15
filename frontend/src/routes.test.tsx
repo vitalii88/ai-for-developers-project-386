@@ -91,6 +91,15 @@ test('the admin row marks the current page and leads to the other admin pages', 
   await screen.findByRole('heading', { level: 1, name: 'Рабочее время' })
 })
 
+test('the admin row marks the upcoming bookings as current on /admin/ with a trailing slash', () => {
+  renderAt('/admin/')
+
+  within(screen.getByRole('navigation', { name: 'Админка' })).getByRole('link', {
+    name: 'Предстоящие записи',
+    current: 'page',
+  })
+})
+
 test.each([
   ['/', 'Запись на звонок'],
   ['/admin', 'Предстоящие записи — Запись на звонок'],
