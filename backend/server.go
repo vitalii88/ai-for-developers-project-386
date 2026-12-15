@@ -121,8 +121,7 @@ func (s server) CreateBooking(ctx context.Context, req api.CreateBookingRequestO
 	}
 	end := b.Start.Add(time.Duration(t.DurationMinutes) * time.Minute)
 
-	// One transaction for the slot, the overlap and the insert: neither a new working time nor another booking
-	// can come in between. Every query goes through tx: the one connection is the transaction's until it ends.
+	// The slot, the overlap and the insert in one transaction; every query goes through tx, which holds the one connection
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err

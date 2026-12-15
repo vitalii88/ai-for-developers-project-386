@@ -27,8 +27,7 @@ var ownerLocation = func() *time.Location {
 // interval is a span of time, end not included
 type interval struct{ start, end time.Time }
 
-// overlaps is the one rule of busy time: a slot overlapping a booking is busy, a booking overlapping another is a
-// conflict, for bookings of any type. Intervals that only touch do not overlap.
+// overlaps is the one rule of busy time, for busy slots and for conflicts alike; intervals that only touch do not overlap
 func (a interval) overlaps(b interval) bool {
 	return a.start.Before(b.end) && b.start.Before(a.end)
 }

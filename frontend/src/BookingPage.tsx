@@ -131,8 +131,7 @@ export default function BookingPage() {
         Время указано по Нью-Йорку
       </Text>
 
-      {/* start: the calendar keeps its height beside a long slot list. The slot list spans both rows, so on a wide
-          screen the form comes in under the calendar, in view, and on a narrow one after the slots. */}
+      {/* start keeps the calendar's height; the slot list spans both rows, so a wide screen shows the form under the calendar */}
       <SimpleGrid
         mt="lg"
         cols={{ base: 1, sm: 2 }}
@@ -235,6 +234,7 @@ export default function BookingPage() {
               <TextInput
                 label="Email"
                 autoComplete="email"
+                inputMode="email"
                 value={form.values.email}
                 onChange={(event) => form.setField('email', event.currentTarget.value)}
                 error={form.errors.email}

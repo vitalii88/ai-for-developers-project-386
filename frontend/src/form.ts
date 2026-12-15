@@ -3,8 +3,7 @@ import { data, useFetcher } from 'react-router'
 import type { ApiError } from './client'
 import type { FieldErrors } from './validation'
 
-// What a form's action returns: the saved object, the server's field errors, a slot that cannot be booked,
-// or a failed send
+// What a form's action returns: the saved object, field errors, why a slot cannot be booked, or a failed send
 export type Sent<T> =
   | { saved: T }
   | { fields: Record<string, string> }
