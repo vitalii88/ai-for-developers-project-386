@@ -1,6 +1,6 @@
 import { Anchor, Card, Stack, Text } from '@mantine/core'
 import { useLoaderData } from 'react-router'
-import { BookedSlot } from './BookingPage'
+import BookedSlot from './BookedSlot'
 import type { Booking } from './client'
 import MainHeading from './MainHeading'
 
@@ -29,7 +29,7 @@ export default function UpcomingBookingsPage() {
               style={{ overflowWrap: 'anywhere' }}
             >
               <Stack gap="xs">
-                <BookedSlot eventType={booking.eventType} start={booking.start} end={booking.end} />
+                <BookedSlot booking={booking} />
                 <Text fw={700}>{booking.name}</Text>
                 <Anchor href={`mailto:${booking.email}`}>
                   {booking.email}

@@ -2,8 +2,10 @@ import { Alert, Anchor, Button, Container, SimpleGrid, Stack, Text, TextInput, T
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
+import BookedSlot from './BookedSlot'
 import type { Booking, Day, EventType } from './client'
 import { useForm } from './form'
+import { dayName, time, weekdays } from './format'
 import FormSubmit from './FormSubmit'
 import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
@@ -11,19 +13,6 @@ import { validateBooking, type BookingValues } from './validation'
 
 // null: the server has no type with this id
 export type BookingData = { eventType: EventType; days: Day[] } | null
-
-// Every time is the owner's, in New York, whatever the browser's time zone is
-const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' })
-// A date has no time of day: new Date('2026-12-14') is its midnight in UTC, so it is read back in UTC
-const dayName = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
-// The same words for the day of an instant, which is the owner's day
-const instantDayName = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'America/New_York',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-})
-const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
@@ -61,31 +50,8 @@ function AllTypesLink() {
 
 const noBooking: BookingValues = { start: '', name: '', email: '', comment: '' }
 
-// The type, the date and the time of a booking: the success screen and the owner's upcoming bookings show them alike
-export function BookedSlot({ eventType, start, end }: { eventType: EventType; start: string; end: string }) {
-  return (
-    <>
-      <Text fw={500}>
-        {eventType.title}, {eventType.durationMinutes} мин
-      </Text>
-      <Text>{instantDayName.format(new Date(start))}</Text>
-      <Text>
-        {time.format(new Date(start))}–{time.format(new Date(end))}
-      </Text>
-    </>
-  )
-}
-
 // Replaces the whole page; the path stays, so Layout does not move the focus and the screen does
-function Confirmation({
-  booking,
-  eventType,
-  onBookAgain,
-}: {
-  booking: Booking
-  eventType: EventType
-  onBookAgain: () => void
-}) {
+function Confirmation({ booking, onBookAgain }: { booking: Booking; onBookAgain: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
   // A layout effect: the focus arrives with the screen, not a moment after it
   useLayoutEffect(() => heading.current?.focus(), [])
@@ -94,7 +60,7 @@ function Confirmation({
     <Container size="lg" py="xl">
       <MainHeading ref={heading}>Запись подтверждена. До встречи!</MainHeading>
       <Stack mt="md" gap="xs">
-        <BookedSlot eventType={eventType} start={booking.start} end={booking.end} />
+        <BookedSlot booking={booking} />
         <Text size="sm" c="gray.7">
           Время указано по Нью-Йорку
         </Text>
@@ -141,7 +107,7 @@ export default function BookingPage() {
       const target = slotList.current ?? heading.current
       target?.focus()
     }
-    return <Confirmation booking={booking} eventType={eventType} onBookAgain={bookAgain} />
+    return <Confirmation booking={booking} onBookAgain={bookAgain} />
   }
 
   const chosenDay = days.find((day) => day.date === chosenDate)
@@ -176,10 +142,10 @@ export default function BookingPage() {
         style={{ alignItems: 'start', gridTemplateRows: 'auto 1fr' }}
       >
         <SimpleGrid cols={7} spacing={4} verticalSpacing={4}>
-          {weekdays.map((weekday) => (
+          {weekdays.map(([weekday, label]) => (
             // Each day's button names its weekday in full
             <Text key={weekday} ta="center" size="sm" c="gray.7" aria-hidden>
-              {weekday}
+              {label}
             </Text>
           ))}
           {Array.from({ length: offset }, (_, i) => (

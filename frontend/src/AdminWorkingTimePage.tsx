@@ -3,18 +3,9 @@ import { useLoaderData } from 'react-router'
 import type { Weekday, WorkingTime, WorkingTimeInput } from './client'
 import { useForm } from './form'
 import FormSubmit from './FormSubmit'
+import { weekdays } from './format'
 import MainHeading from './MainHeading'
 import { validateWorkingTime } from './validation'
-
-const days: [Weekday, string][] = [
-  ['mon', 'Пн'],
-  ['tue', 'Вт'],
-  ['wed', 'Ср'],
-  ['thu', 'Чт'],
-  ['fri', 'Пт'],
-  ['sat', 'Сб'],
-  ['sun', 'Вс'],
-]
 
 // Every half hour from 03:00 to 24:00: «от» takes all but the last, «до» all but the first
 const halfHours = Array.from({ length: 43 }, (_, i) => {
@@ -39,7 +30,7 @@ function WorkingTimeForm({ saved }: { saved: WorkingTime }) {
           error={form.errors.days}
         >
           <Group mt="xs">
-            {days.map(([day, label]) => (
+            {weekdays.map(([day, label]) => (
               <Checkbox key={day} value={day} label={label} />
             ))}
           </Group>
