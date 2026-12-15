@@ -828,9 +828,10 @@ test.each([
 
   fireEvent.click(button('Записаться'))
 
-  // Shown once the slots are read again, not before
+  // Shown once the slots are read again, not before: when it appears, the late slot is no longer free
   expect((await screen.findByRole('alert')).textContent).toBe(message)
   expect(screen.queryByRole('button', { name: lateSlot })).toBeNull()
+  within(screen.getByRole('group', { name: 'Слоты, понедельник, 14 декабря' })).getByRole('alert')
   expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(2)
   expect(screen.queryByText('Сообщение сервера')).toBeNull()
   expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()

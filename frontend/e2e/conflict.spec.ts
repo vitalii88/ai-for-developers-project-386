@@ -6,6 +6,9 @@ type Day = { date: string; slots: { start: string; free: boolean }[] }
 const hour = { id: 'conflict-hour', title: 'Час для конфликта', description: 'Тип браузерного теста конфликта.', durationMinutes: 60 }
 const dayName = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
 
+// A phone: the form sits a screen below the slot list, so the message must come into view by itself
+test.use({ viewport: { width: 375, height: 667 } })
+
 test('a slot taken while the guest fills the form: the guest sees why, the slot is busy and the form keeps the data', async ({
   page,
   request,
@@ -32,9 +35,9 @@ test('a slot taken while the guest fills the form: the guest sees why, the slot 
   const send = page.getByRole('button', { name: 'Записаться', exact: true })
   await send.click()
 
-  await expect(page.getByRole('alert')).toHaveText(
-    'Слот 10:00–11:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.',
-  )
+  const message = page.getByRole('group', { name: /^Слоты, / }).getByRole('alert')
+  await expect(message).toHaveText('Слот 10:00–11:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.')
+  await expect(message).toBeInViewport()
   await expect(page.getByRole('button', { name: '10:00 – 11:00, Занято' })).toBeDisabled()
   await expect(page.getByLabel('Имя')).toHaveValue('Пётр Конфликт')
   await expect(page.getByLabel('Email')).toHaveValue('petr.conflict@example.com')

@@ -39,6 +39,21 @@ function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, mi
     : `Слот ${slot} больше недоступен. Выберите другой свободный слот.`
 }
 
+// An alert, so the message is announced while the focus stays on the form. On a narrow screen the form is a screen
+// below the list: the message scrolls into view when it appears.
+function RefusalAlert({ children }: { children: string }) {
+  const alert = useRef<HTMLDivElement>(null)
+  // Braces: Chromium's scrollIntoView returns a value, which React would take for a cleanup function
+  useEffect(() => {
+    alert.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  return (
+    <Alert ref={alert} color="red">
+      {children}
+    </Alert>
+  )
+}
+
 function AllTypesLink() {
   return (
     <Anchor component={Link} to="/book">
@@ -212,8 +227,7 @@ export default function BookingPage() {
               gap="xs"
               style={{ gridRow: 'span 2' }}
             >
-              {/* An alert: the focus stays on the form, so the message must be announced */}
-              {refusal && <Alert color="red">{refusal}</Alert>}
+              {refusal && <RefusalAlert>{refusal}</RefusalAlert>}
               {chosenDay.slots.map((slot) => {
                 const range = `${time.format(new Date(slot.start))} – ${time.format(new Date(slot.end))}`
                 const status = slot.free ? 'Свободно' : 'Занято'
