@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { expect, test } from 'vitest'
-import type { ApiError, Day, EventType, Slot, WorkingTime, WorkingTimeInput } from './client'
+import type { ApiError, Booking, BookingInput, Day, EventType, Slot, WorkingTime, WorkingTimeInput } from './client'
 import { client } from './client/client.gen'
 import { routes } from './routes'
 
@@ -51,7 +51,7 @@ test('home page shows the service, its pitch and why it is convenient', () => {
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'Свободное время на 14 дней вперёд',
     'Длительность звонка под вашу задачу',
-    'Без накладок: одно время — одна запись',
+    'Записи не пересекаются: одно время — одна запись',
   ])
 })
 
@@ -621,4 +621,205 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
 
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+})
+
+// Answers intro-call's page and its POST by post(body); a success switches the window to daysAfter. Logs "METHOD path".
+function serveBookingForm(post: (body: BookingInput) => Response | Promise<Response>, daysAfter = window14) {
+  const requests: string[] = []
+  let days = window14
+  let saved = false
+  client.setConfig({
+    fetch: async (request) => {
+      const { method, url } = request as Request
+      const { pathname } = new URL(url)
+      requests.push(`${method} ${pathname}`)
+      if (method !== 'POST') {
+        // The re-read after a booking takes a moment, as over a network, and the page must wait for it
+        if (saved) await new Promise((resolve) => setTimeout(resolve, 50))
+        return Response.json(pathname.endsWith('/slots') ? days : introCall)
+      }
+      const response = await post(await (request as Request).json())
+      if (response.ok) [days, saved] = [daysAfter, true]
+      return response
+    },
+  })
+  return requests
+}
+
+const monday = 'понедельник, 14 декабря, 2 св.'
+const lateSlot = '23:30 – 00:00, Свободно' // 04:30Z on Tuesday: Monday in New York
+
+// Opens intro-call and chooses Monday's last slot
+async function chooseLateSlot() {
+  renderAt('/book/intro-call')
+  fireEvent.click(await screen.findByRole('button', { name: monday }))
+  fireEvent.click(button(lateSlot))
+}
+
+function fillGuest(name: string, email: string, comment: string) {
+  type('Имя', name)
+  type('Email', email)
+  type('Комментарий', comment)
+}
+
+const booked: Booking = {
+  start: '2026-12-14T23:30:00-05:00',
+  end: '2026-12-15T00:00:00-05:00',
+  eventType: introCall,
+  name: 'Анна',
+  email: 'anna@example.com',
+  comment: 'Обсудить проект.',
+}
+
+// The re-read after the booking: Monday's late slot is busy now
+const window14AfterBooking = windowOf({
+  '2026-12-14': [
+    { start: '2026-12-14T14:00:00Z', end: '2026-12-14T14:30:00Z', free: false },
+    { start: '2026-12-14T14:30:00Z', end: '2026-12-14T15:00:00Z', free: true },
+    { start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: false },
+  ],
+})
+
+test('a chosen free slot opens the form, which sends the slot and the guest data to the server', async () => {
+  const sent: BookingInput[] = []
+  serveBookingForm((body) => {
+    sent.push(body)
+    return Response.json(booked, { status: 201 })
+  })
+  await chooseLateSlot()
+
+  screen.getByRole('textbox', { name: 'Комментарий', description: 'Необязательно. О чём хотите поговорить?' })
+  fillGuest('  Анна ', 'anna@example.com', 'Обсудить проект.')
+  fireEvent.click(button('Записаться'))
+
+  await screen.findByRole('heading', { level: 1, name: 'Запись подтверждена. До встречи!' })
+  expect(sent).toEqual([
+    { start: '2026-12-15T04:30:00Z', name: '  Анна ', email: 'anna@example.com', comment: 'Обсудить проект.' },
+  ])
+})
+
+test('the success screen replaces the page and shows what the server saved, in New York time, without the comment', async () => {
+  serveBookingForm(() => Response.json(booked, { status: 201 }), window14AfterBooking)
+  await chooseLateSlot()
+  fillGuest('  Анна ', 'anna@example.com', 'Обсудить проект.')
+
+  fireEvent.click(button('Записаться'))
+
+  const heading = await screen.findByRole('heading', { level: 1, name: 'Запись подтверждена. До встречи!' })
+  expect(heading.matches(':focus')).toBe(true)
+  await waitFor(() => expect(document.title).toBe('Запись подтверждена. До встречи! — Запись на звонок'))
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  screen.getByText('Знакомство, 30 мин')
+  screen.getByText('понедельник, 14 декабря')
+  screen.getByText('23:30–00:00')
+  screen.getByText('Время указано по Нью-Йорку')
+  screen.getByText('Анна, anna@example.com')
+  expect(screen.queryByText('Обсудить проект.')).toBeNull()
+  expect(screen.queryByText(introCall.description)).toBeNull()
+  expect(screen.queryByRole('button', { name: monday })).toBeNull()
+})
+
+test('«Записаться ещё» returns to the re-read slots of the same day, with no slot chosen and an empty form', async () => {
+  const second: Booking = { ...booked, start: '2026-12-14T09:30:00-05:00', end: '2026-12-14T10:00:00-05:00', name: 'Борис' }
+  const answers = [booked, second]
+  serveBookingForm(() => Response.json(answers.shift(), { status: 201 }), window14AfterBooking)
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+  fireEvent.click(button('Записаться'))
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Записаться ещё' }))
+
+  await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
+  expect(button('понедельник, 14 декабря, 1 св.').getAttribute('aria-pressed')).toBe('true')
+  const slots = screen.getAllByRole('button', { name: /^\d\d:\d\d – / })
+  expect(slots.map((slot) => [slot.getAttribute('aria-label'), slot.getAttribute('aria-pressed')])).toEqual([
+    ['09:00 – 09:30, Занято', 'false'],
+    ['09:30 – 10:00, Свободно', 'false'],
+    ['23:30 – 00:00, Занято', 'false'],
+  ])
+  expect(screen.queryByRole('textbox', { name: 'Имя' })).toBeNull()
+  expect(screen.getByRole('group', { name: 'Слоты, понедельник, 14 декабря' }).matches(':focus')).toBe(true)
+
+  fireEvent.click(button('09:30 – 10:00, Свободно'))
+  for (const label of ['Имя', 'Email', 'Комментарий']) expect(fieldValue(label)).toBe('')
+
+  // The next booking of the same visit gets its own success screen
+  fillGuest('Борис', 'anna@example.com', '')
+  fireEvent.click(button('Записаться'))
+  await screen.findByText('Борис, anna@example.com')
+  screen.getByText('09:30–10:00')
+})
+
+test('«Записаться ещё» unchooses the day when the re-read leaves it no free slot', async () => {
+  serveBookingForm(
+    () => Response.json(booked, { status: 201 }),
+    windowOf({
+      '2026-12-14': [{ start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: false }],
+      '2026-12-16': [{ start: '2026-12-16T14:00:00Z', end: '2026-12-16T14:30:00Z', free: true }],
+    }),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', '')
+  fireEvent.click(button('Записаться'))
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Записаться ещё' }))
+
+  const day = await screen.findByRole('button', { name: 'понедельник, 14 декабря' })
+  expect([(day as HTMLButtonElement).disabled, day.getAttribute('aria-pressed')]).toEqual([true, 'false'])
+  expect(screen.queryAllByRole('button', { name: /^\d\d:\d\d – / })).toEqual([])
+  // No slot list to go back to, so the focus goes to the top of the page
+  expect(screen.getByRole('heading', { level: 1, name: 'Знакомство' }).matches(':focus')).toBe(true)
+})
+
+test('a guest field error from the server shows under its field, and the form keeps the input', async () => {
+  const emailError = 'Введите email вида name@example.com'
+  serveBookingForm(() =>
+    Response.json(
+      { code: 'validation_failed', message: 'Проверьте поля', fields: { email: emailError } } satisfies ApiError,
+      { status: 422 },
+    ),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+
+  fireEvent.click(button('Записаться'))
+
+  await screen.findByRole('textbox', { name: 'Email', description: emailError })
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Комментарий')).toBe('Обсудить проект.')
+})
+
+test.each([
+  ['the server fails', internalError],
+  ['the network fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('when %s, the booking form stays with its input, asks to try again and the slots are not read again', async (_, fail) => {
+  const requests = serveBookingForm(fail)
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+
+  fireEvent.click(button('Записаться'))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Не удалось отправить. Попробуйте ещё раз.')
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Email')).toBe('anna@example.com')
+  expect(button(lateSlot).getAttribute('aria-pressed')).toBe('true')
+  expect(requests.filter((r) => r.endsWith('/slots'))).toHaveLength(1)
+})
+
+test.each([
+  ['conflict', 409],
+  ['slot_unavailable', 422],
+])('a %s answer is not a failed send: the form keeps its input without the alert', async (code, status) => {
+  serveBookingForm(() => Response.json({ code, message: 'Слот недоступен' } satisfies ApiError, { status }))
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', 'Обсудить проект.')
+  const send = button('Записаться')
+
+  fireEvent.click(send)
+
+  expect(send.disabled).toBe(true)
+  await waitFor(() => expect(send.disabled).toBe(false))
+  expect(screen.queryByText('Не удалось отправить. Попробуйте ещё раз.')).toBeNull()
+  expect(fieldValue('Имя')).toBe('Анна')
+  expect(fieldValue('Email')).toBe('anna@example.com')
 })

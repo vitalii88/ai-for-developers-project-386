@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -119,8 +120,28 @@ const ownerTimeZone = "America/New_York"
 // The database or a transaction: inside an open transaction, read through it, or the read waits for the
 // one connection the transaction holds
 type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// loadBookedTime reads the bookings of every type that end after now: only they can overlap a slot that starts later
+func loadBookedTime(ctx context.Context, q querier, now time.Time) ([]interval, error) {
+	rows, err := q.QueryContext(ctx, "SELECT start_time, end_time FROM bookings WHERE end_time > ?", now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var booked []interval
+	for rows.Next() {
+		var start, end int64
+		if err := rows.Scan(&start, &end); err != nil {
+			return nil, err
+		}
+		booked = append(booked, interval{time.Unix(start, 0), time.Unix(end, 0)})
+	}
+	return booked, rows.Err()
 }
 
 // saveWorkingTime writes w as the one working time row; the caller validates it first
@@ -132,6 +153,14 @@ func saveWorkingTime(ctx context.Context, q querier, w api.WorkingTimeInput) err
 	// A string, not []byte: the driver would bind bytes as a BLOB, which the STRICT TEXT column refuses
 	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO working_time (id, days, from_time, to_time) VALUES (1, ?, ?, ?)",
 		string(days), w.From, w.To)
+	return err
+}
+
+// saveBooking writes b with its end; the caller validates b and checks its slot first
+func saveBooking(ctx context.Context, q querier, eventTypeID string, b api.BookingInput, end time.Time) error {
+	_, err := q.ExecContext(ctx,
+		"INSERT INTO bookings (start_time, end_time, event_type_id, name, email, comment) VALUES (?, ?, ?, ?, ?, ?)",
+		b.Start.Unix(), end.Unix(), eventTypeID, b.Name, b.Email, b.Comment)
 	return err
 }
 

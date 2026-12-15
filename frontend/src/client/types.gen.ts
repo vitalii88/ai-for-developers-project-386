@@ -19,6 +19,40 @@ export type ApiError = {
 };
 
 /**
+ * Запись: слот, занятый гостем. Время — в поясе владельца.
+ */
+export type Booking = {
+    start: string;
+    end: string;
+    eventType: EventType;
+    name: string;
+    email: string;
+    /**
+     * Нет комментария — нет поля.
+     */
+    comment?: string;
+};
+
+/**
+ * Данные гостя и выбранный слот. Пробелы по краям полей обрезаются, длина считается после обрезки.
+ */
+export type BookingInput = {
+    /**
+     * Начало слота из окна записи, с любой поправкой RFC 3339. Не начало слота — code slot_unavailable.
+     */
+    start: string;
+    name: string;
+    /**
+     * Домен не меньше чем из двух частей; кириллица не принимается, регистр сохраняется.
+     */
+    email: string;
+    /**
+     * Пустой или из одних пробелов считается отсутствующим.
+     */
+    comment?: string;
+};
+
+/**
  * День окна записи по дате владельца. У нерабочего дня slots пуст.
  */
 export type Day = {
@@ -125,7 +159,7 @@ export type CreateEventTypeErrors = {
      */
     400: ApiError;
     /**
-     * Ошибки полей: code validation_failed, все поля разом в fields.
+     * Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.
      */
     422: ApiError;
 };
@@ -167,6 +201,45 @@ export type GetEventTypeResponses = {
 };
 
 export type GetEventTypeResponse = GetEventTypeResponses[keyof GetEventTypeResponses];
+
+export type CreateBookingData = {
+    body: BookingInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/event-types/{id}/bookings';
+};
+
+export type CreateBookingErrors = {
+    /**
+     * Тело не JSON или у поля неверный тип: code bad_request.
+     */
+    400: ApiError;
+    /**
+     * Тип события с таким id не найден: code not_found.
+     */
+    404: ApiError;
+    /**
+     * Слот пересекается с записью любого типа: code conflict.
+     */
+    409: ApiError;
+    /**
+     * Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.
+     */
+    422: ApiError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
+
+export type CreateBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Booking;
+};
+
+export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
 
 export type ListSlotsData = {
     body?: never;
@@ -224,7 +297,7 @@ export type UpdateWorkingTimeErrors = {
      */
     400: ApiError;
     /**
-     * Ошибки полей: code validation_failed, все поля разом в fields.
+     * Ошибки полей: code validation_failed, все поля разом в fields. У записи 422 ещё и slot_unavailable: начало не даёт слота.
      */
     422: ApiError;
 };

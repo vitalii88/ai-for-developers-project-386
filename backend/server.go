@@ -98,7 +98,61 @@ func (s server) ListSlots(ctx context.Context, req api.ListSlotsRequestObject) (
 	if err != nil {
 		return nil, err
 	}
-	return api.ListSlots200JSONResponse(bookingWindow(w, t, nil, s.now())), nil
+	now := s.now()
+	booked, err := loadBookedTime(ctx, s.db, now)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListSlots200JSONResponse(bookingWindow(w, t, booked, now)), nil
+}
+
+func (s server) CreateBooking(ctx context.Context, req api.CreateBookingRequestObject) (api.CreateBookingResponseObject, error) {
+	// Types are never deleted, so this read needs no transaction
+	t, err := loadEventType(ctx, s.db, req.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return api.CreateBooking404JSONResponse(notFound), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	b, fields := validateBooking(*req.Body)
+	if len(fields) > 0 {
+		return api.CreateBooking422JSONResponse(validationFailed(fields)), nil
+	}
+	end := b.Start.Add(time.Duration(t.DurationMinutes) * time.Minute)
+
+	// The slot, the overlap and the insert in one transaction; every query goes through tx, which holds the one connection
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := s.now()
+	w, err := loadWorkingTime(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if !offersStart(w, t, now, b.Start) {
+		return api.CreateBooking422JSONResponse{Code: "slot_unavailable", Message: "Этот слот недоступен, выберите свободный слот из окна записи"}, nil
+	}
+	booked, err := loadBookedTime(ctx, tx, now)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(booked, interval{b.Start, end}.overlaps) {
+		return api.CreateBooking409JSONResponse{Code: "conflict", Message: "Это время уже занято другой записью"}, nil
+	}
+
+	if err := saveBooking(ctx, tx, t.Id, b, end); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return api.CreateBooking201JSONResponse{
+		Start: b.Start.In(ownerLocation), End: end.In(ownerLocation), EventType: t, Name: b.Name, Email: b.Email, Comment: b.Comment,
+	}, nil
 }
 
 func (s server) GetWorkingTime(ctx context.Context, _ api.GetWorkingTimeRequestObject) (api.GetWorkingTimeResponseObject, error) {

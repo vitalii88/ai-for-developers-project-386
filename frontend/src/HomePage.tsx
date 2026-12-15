@@ -38,7 +38,7 @@ export default function HomePage() {
             <List mt="md" spacing="xs" c="gray.7">
               <List.Item>Свободное время на 14 дней вперёд</List.Item>
               <List.Item>Длительность звонка под вашу задачу</List.Item>
-              <List.Item>Без накладок: одно время — одна запись</List.Item>
+              <List.Item>Записи не пересекаются: одно время — одна запись</List.Item>
             </List>
           </Card>
         </SimpleGrid>

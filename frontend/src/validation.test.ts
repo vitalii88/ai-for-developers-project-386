@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import table from '../../api/validation-cases.json'
-import { validateEventType, validateWorkingTime } from './validation'
+import { validateBooking, validateEventType, validateWorkingTime } from './validation'
 
 // go test runs the same table against the server's validation, so the rules and texts cannot drift apart
-const validators = { eventType: validateEventType, workingTime: validateWorkingTime }
+const validators = { eventType: validateEventType, workingTime: validateWorkingTime, booking: validateBooking }
 
 const cases = table.cases.map((c) => {
   const value = c.repeat ? (c.value as string).repeat(c.repeat) : c.value

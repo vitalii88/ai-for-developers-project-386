@@ -17,9 +17,11 @@ export default function FormSubmit({ busy, failed, children }: { busy: boolean; 
   return (
     <>
       {failed && <Alert color="red">Не удалось отправить. Попробуйте ещё раз.</Alert>}
+      {/* White on the default blue.6 is 3.6:1, under WCAG AA; on blue.8 it is 5:1 */}
       <Button
         ref={button}
         type="submit"
+        color="blue.8"
         loading={busy}
         onClick={(event) => (pressed.current = document.activeElement === event.currentTarget)}
       >
