@@ -531,8 +531,7 @@ test('the booking page shows the type, says the time is New York time and lays o
   renderAt('/book/intro-call')
 
   await screen.findByRole('heading', { level: 1, name: 'Знакомство' })
-  // MainHeading names the tab in an effect, which may run after the heading is in the DOM
-  await waitFor(() => expect(document.title).toBe('Знакомство — Запись на звонок'))
+  expect(document.title).toBe('Знакомство — Запись на звонок')
   screen.getByText('30 мин')
   screen.getByText(introCall.description)
   screen.getByText('Время указано по Нью-Йорку')
@@ -602,7 +601,7 @@ test('an unknown type shows «Тип события не найден» with a w
   renderAt('/book/no-such-type')
 
   await screen.findByRole('heading', { level: 1, name: 'Тип события не найден' })
-  await waitFor(() => expect(document.title).toBe('Тип события не найден — Запись на звонок'))
+  expect(document.title).toBe('Тип события не найден — Запись на звонок')
 
   fireEvent.click(screen.getByRole('link', { name: 'Все типы событий' }))
 
@@ -711,7 +710,7 @@ test('the success screen replaces the page and shows what the server saved, in N
 
   const heading = await screen.findByRole('heading', { level: 1, name: 'Запись подтверждена. До встречи!' })
   expect(heading.matches(':focus')).toBe(true)
-  await waitFor(() => expect(document.title).toBe('Запись подтверждена. До встречи! — Запись на звонок'))
+  expect(document.title).toBe('Запись подтверждена. До встречи! — Запись на звонок')
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   screen.getByText('Знакомство, 30 мин')
   screen.getByText('понедельник, 14 декабря')

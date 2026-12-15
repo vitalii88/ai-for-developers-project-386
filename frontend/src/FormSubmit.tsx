@@ -1,5 +1,5 @@
 import { Alert, Button } from '@mantine/core'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 // The submit button of every form, with the notice of a failed send (network or server) above it
 export default function FormSubmit({ busy, failed, children }: { busy: boolean; failed: boolean; children: string }) {
@@ -8,7 +8,7 @@ export default function FormSubmit({ busy, failed, children }: { busy: boolean; 
 
   // loading disables the button, so a slow send is not sent twice; a disabled button loses the focus
   // to the page, and a send must not move it, so the button takes it back when the send ends
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) return
     if (pressed.current && document.activeElement === document.body) button.current?.focus()
     pressed.current = false

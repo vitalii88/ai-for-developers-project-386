@@ -1,5 +1,5 @@
 import { Alert, Anchor, Box, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
 import type { Booking, Day, EventType } from './client'
@@ -90,7 +90,8 @@ function Confirmation({
   onBookAgain: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus(), [])
+  // A layout effect: the focus arrives with the screen, not a moment after it
+  useLayoutEffect(() => heading.current?.focus(), [])
 
   return (
     <Container size="lg" py="xl">

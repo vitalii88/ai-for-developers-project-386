@@ -1,7 +1,7 @@
 import '@mantine/core/styles.css'
 
 import { Anchor, Box, Button, Container, Group, Loader, MantineProvider, type CSSVariablesResolver } from '@mantine/core'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
 
 // Mantine's error red.6 (3.3:1) and dimmed gray.6 (3.3:1) fail WCAG AA on white: field errors and hints get red.8 (4.5:1) and gray.7
@@ -30,8 +30,8 @@ export default function Layout() {
   const main = useRef<HTMLElement>(null)
   const focusedPath = useRef(pathname)
 
-  // A new path moves the focus to its main heading; the first load, a submit and a revalidation keep the path
-  useEffect(() => {
+  // A new path moves the focus to its main heading in the same commit; the first load, a submit and a revalidation keep the path
+  useLayoutEffect(() => {
     if (focusedPath.current === pathname) return
     focusedPath.current = pathname
     // preventScroll: ScrollRestoration has already put the page at the top or where «Назад» left it
