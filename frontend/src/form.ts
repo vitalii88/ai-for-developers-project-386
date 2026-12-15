@@ -25,7 +25,7 @@ export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>
 // The rules every form shows its errors by: none before the first submit; after it, the client's
 // errors as the user types, and the server's for a field until the user changes that field.
 // The form is sent as JSON to the action of the route it is on, without a navigation.
-export function useForm<V extends Record<string, string | number>, T>(empty: V, validate: (values: V) => FieldErrors<V>) {
+export function useForm<V extends Record<string, string | number | string[]>, T>(empty: V, validate: (values: V) => FieldErrors<V>) {
   const fetcher = useFetcher<Sent<T>>()
   const [values, setValues] = useState(empty)
   const [submitted, setSubmitted] = useState(false)

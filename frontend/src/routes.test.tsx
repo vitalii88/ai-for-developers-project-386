@@ -319,9 +319,11 @@ test('a created type is announced by its saved title, joins the list, and the fo
   fireEvent.click(button)
 
   expect(button.disabled).toBe(true)
+  // Chromium moves the focus off a button that turns disabled; jsdom does not, so the test does it
+  button.blur()
   expect((await screen.findByRole('alert')).textContent).toBe('Тип «Разбор задачи» создан')
   await within(screen.getByRole('list')).findByText('deep-dive')
   for (const label of ['ID', 'Название', 'Описание', 'Длительность, мин']) expect(fieldValue(label)).toBe('')
-  // A send keeps the focus where it was
+  // The send ended where it started: on the button
   expect(button.matches(':focus')).toBe(true)
 })
