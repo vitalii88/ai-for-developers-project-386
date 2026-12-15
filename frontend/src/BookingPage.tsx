@@ -116,8 +116,16 @@ export default function BookingPage() {
     form.refused && form.sent?.start === form.values.start
       ? refusalMessage(form.refused, form.values.start, eventType.durationMinutes, windowEmpty ? undefined : chosenDay)
       : undefined
-  // Monday first; the cells before the first day stay empty
-  const offset = (new Date(days[0].date).getUTCDay() + 6) % 7
+  // Monday first, whole weeks: the days around the window are drawn inactive, like a day without free slots
+  const dayMs = 86_400_000
+  const first = new Date(days[0].date).getTime()
+  const last = new Date(days[days.length - 1].date).getTime()
+  const gridStart = first - ((new Date(first).getUTCDay() + 6) % 7) * dayMs
+  const gridEnd = last + ((7 - new Date(last).getUTCDay()) % 7) * dayMs
+  const cells = Array.from({ length: (gridEnd - gridStart) / dayMs + 1 }, (_, i) => {
+    const date = new Date(gridStart + i * dayMs).toISOString().slice(0, 10)
+    return days.find((day) => day.date === date) ?? { date, slots: [] }
+  })
 
   return (
     <Container size="lg" py="xl">
@@ -147,18 +155,15 @@ export default function BookingPage() {
               {label}
             </Text>
           ))}
-          {Array.from({ length: offset }, (_, i) => (
-            <div key={i} />
-          ))}
-          {days.map((day) => {
+          {cells.map((day) => {
             const free = freeCount(day)
             const name = dayName.format(new Date(day.date))
             return (
               <Button
                 key={day.date}
-                variant={day.date === chosenDate ? 'filled' : 'default'}
+                variant={day === chosenDay ? 'filled' : 'default'}
                 disabled={free === 0}
-                aria-pressed={day.date === chosenDate}
+                aria-pressed={day === chosenDay}
                 aria-label={free > 0 ? `${name}, ${free} св.` : name}
                 h={56}
                 px={0}
