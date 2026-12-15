@@ -865,6 +865,23 @@ test('when the re-read leaves the day no free slot, the message sends the guest 
   expect(fieldValue('Имя')).toBe('Анна')
 })
 
+test('when the re-read leaves no free slot in the whole window, the message names the slot above the empty-window text', async () => {
+  serveBookingForm(
+    () => Response.json({ code: 'conflict', message: 'Сообщение сервера' } satisfies ApiError, { status: 409 }),
+    windowOf({ '2026-12-14': [{ start: '2026-12-15T04:30:00Z', end: '2026-12-15T05:00:00Z', free: false }] }),
+  )
+  await chooseLateSlot()
+  fillGuest('Анна', 'anna@example.com', '')
+
+  fireEvent.click(button('Записаться'))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe('Слот 23:30–00:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.')
+  const empty = screen.getByText('В ближайшие 14 дней свободных слотов нет. Выберите другой тип события.')
+  expect(alert.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(fieldValue('Имя')).toBe('Анна')
+})
+
 test('with no upcoming bookings, the admin home says so', async () => {
   respond(200, [])
   renderAt('/admin')

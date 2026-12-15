@@ -1,4 +1,4 @@
-import { Alert, Anchor, Box, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Anchor, Button, Container, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
@@ -30,9 +30,9 @@ const filledColor = 'blue.8'
 
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
-// The message over the re-read slots of the day after the server refused the slot at start, which may be gone from them
-function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, minutes: number, day: Day) {
-  if (freeCount(day) === 0) return 'В этот день свободных слотов не осталось, выберите другой день.'
+// The refused slot may be gone from the re-read slots; day is the chosen one, unless no other day has a free slot
+function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, minutes: number, day?: Day) {
+  if (day && freeCount(day) === 0) return 'В этот день свободных слотов не осталось, выберите другой день.'
   const slot = `${time.format(new Date(start))}–${time.format(Date.parse(start) + minutes * 60_000)}`
   return code === 'conflict'
     ? `Слот ${slot} уже заняли, пока вы оформляли запись. Выберите другой свободный слот.`
@@ -148,10 +148,11 @@ export default function BookingPage() {
   }
 
   const chosenDay = days.find((day) => day.date === chosenDate)
+  const windowEmpty = days.every((day) => freeCount(day) === 0)
   // The form keeps the refused slot until the guest picks another slot or day, and the message goes with it
   const refusal =
     form.refused && chosenDay && form.sent?.start === form.values.start
-      ? refusalMessage(form.refused, form.values.start, eventType.durationMinutes, chosenDay)
+      ? refusalMessage(form.refused, form.values.start, eventType.durationMinutes, windowEmpty ? undefined : chosenDay)
       : undefined
   // Monday first; the cells before the first day stay empty
   const offset = (new Date(days[0].date).getUTCDay() + 6) % 7
@@ -219,13 +220,14 @@ export default function BookingPage() {
           })}
         </SimpleGrid>
 
-        {days.every((day) => freeCount(day) === 0) ? (
-          <Box>
+        {windowEmpty ? (
+          <Stack gap="xs">
+            {refusal && <RefusalAlert>{refusal}</RefusalAlert>}
             <Text>В ближайшие 14 дней свободных слотов нет. Выберите другой тип события.</Text>
-            <Text mt="xs">
+            <Text>
               <AllTypesLink />
             </Text>
-          </Box>
+          </Stack>
         ) : (
           chosenDay && (
             // «Записаться ещё» brings the focus back here
