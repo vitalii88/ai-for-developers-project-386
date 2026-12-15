@@ -48,6 +48,12 @@ local tests = new Mapping<String, Step> {
     depends = "deps"
     check = "make check-generated"
   }
+  // install does nothing once this Playwright version's Chromium is downloaded
+  ["playwright"] = new Step {
+    dir = "frontend"
+    depends = "deps"
+    check = "npx --no -- playwright install chromium && npx --no -- playwright test"
+  }
 }
 
 hooks {
