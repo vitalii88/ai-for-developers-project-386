@@ -5,12 +5,11 @@ function AdminLink({ to, children }: { to: string; children: string }) {
   // useMatch, not NavLink: NavLink with `end` misses /admin/ with a trailing slash
   const current = useMatch(to) !== null
   return (
-    // blue.8 and gray.7, not the default blue.6 and dimmed: those fail WCAG AA on white
     <Anchor
       component={Link}
       to={to}
       aria-current={current ? 'page' : undefined}
-      c={current ? 'blue.8' : 'gray.7'}
+      c={current ? undefined : 'dimmed'}
       fw={current ? 700 : undefined}
     >
       {children}

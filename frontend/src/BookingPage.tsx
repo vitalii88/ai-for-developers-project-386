@@ -25,9 +25,6 @@ const instantDayName = new Intl.DateTimeFormat('ru-RU', {
 })
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
-// White on the default blue.6 is 3.6:1, under WCAG AA; on blue.8 it is 5:1
-const filledColor = 'blue.8'
-
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
 // The refused slot may be gone from the re-read slots; day is the chosen one, unless no other day has a free slot
@@ -105,7 +102,7 @@ function Confirmation({
           {booking.name}, {booking.email}
         </Text>
       </Stack>
-      <Button mt="lg" color={filledColor} onClick={onBookAgain}>
+      <Button mt="lg" onClick={onBookAgain}>
         Записаться ещё
       </Button>
     </Container>
@@ -195,7 +192,6 @@ export default function BookingPage() {
               <Button
                 key={day.date}
                 variant={day.date === chosenDate ? 'filled' : 'default'}
-                color={filledColor}
                 disabled={free === 0}
                 aria-pressed={day.date === chosenDate}
                 aria-label={free > 0 ? `${name}, ${free} св.` : name}
@@ -248,7 +244,6 @@ export default function BookingPage() {
                   fullWidth
                   justify="space-between"
                   variant={slot.start === form.values.start ? 'filled' : 'default'}
-                  color={filledColor}
                   disabled={!slot.free}
                   aria-pressed={slot.start === form.values.start}
                   aria-label={`${range}, ${status}`}

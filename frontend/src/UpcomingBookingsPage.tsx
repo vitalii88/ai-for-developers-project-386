@@ -31,8 +31,7 @@ export default function UpcomingBookingsPage() {
               <Stack gap="xs">
                 <BookedSlot eventType={booking.eventType} start={booking.start} end={booking.end} />
                 <Text fw={700}>{booking.name}</Text>
-                {/* blue.8: the default blue.6 fails WCAG AA on white */}
-                <Anchor href={`mailto:${booking.email}`} c="blue.8">
+                <Anchor href={`mailto:${booking.email}`}>
                   {booking.email}
                 </Anchor>
                 {/* pre-line keeps the guest's line breaks; gray.7, not dimmed, for WCAG AA on white */}
