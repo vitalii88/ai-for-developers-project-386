@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
 import BookedSlot from './BookedSlot'
-import type { Booking, Day, EventType } from './client'
+import type { BookingData } from './booking'
+import type { Booking, Day } from './client'
 import { useForm } from './form'
 import { dayName, time, weekdays } from './format'
 import FormSubmit from './FormSubmit'
@@ -11,13 +12,10 @@ import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
 import { validateBooking, type BookingValues } from './validation'
 
-// null: the server has no type with this id
-export type BookingData = { eventType: EventType; days: Day[] } | null
-
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
 // The refused slot may be gone from the re-read slots; day: the chosen day, when it is in the window and another day has a free slot
-function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, minutes: number, day?: Day) {
+function refusalMessage(code: string, start: string, minutes: number, day?: Day) {
   if (day && freeCount(day) === 0) return 'В этот день свободных слотов не осталось, выберите другой день.'
   const slot = `${time.format(new Date(start))}–${time.format(Date.parse(start) + minutes * 60_000)}`
   return code === 'conflict'

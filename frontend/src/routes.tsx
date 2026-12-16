@@ -1,19 +1,11 @@
 import { Anchor, Center, Loader } from '@mantine/core'
-import { Link, type LoaderFunctionArgs, type RouteObject } from 'react-router'
+import { Link, type RouteObject } from 'react-router'
 import AdminEventTypesPage from './AdminEventTypesPage'
 import AdminLayout from './AdminLayout'
 import AdminWorkingTimePage from './AdminWorkingTimePage'
-import BookingPage, { type BookingData } from './BookingPage'
-import {
-  createBooking,
-  createEventType,
-  getEventType,
-  getWorkingTime,
-  listEventTypes,
-  listSlots,
-  listUpcomingBookings,
-  updateWorkingTime,
-} from './client'
+import { book, loadBooking } from './booking'
+import BookingPage from './BookingPage'
+import { createEventType, getWorkingTime, listEventTypes, listUpcomingBookings, updateWorkingTime } from './client'
 import EventTypesPage from './EventTypesPage'
 import { send } from './form'
 import HomePage from './HomePage'
@@ -24,15 +16,6 @@ import UpcomingBookingsPage from './UpcomingBookingsPage'
 
 // throwOnError: a failed read reaches the ErrorBoundary instead of coming back as { error }
 const loadEventTypes = async () => (await listEventTypes({ throwOnError: true })).data
-
-const loadBooking = async ({ params }: LoaderFunctionArgs): Promise<BookingData> => {
-  const path = { id: params.id ?? '' }
-  const [eventType, days] = await Promise.all([getEventType({ path }), listSlots({ path })])
-  // An unknown type is a screen of the page; any other failure is a failed read for the ErrorBoundary
-  if (eventType.error?.code === 'not_found') return null
-  if (!eventType.data || !days.data) throw new Error('Не удалось загрузить тип события и его слоты')
-  return { eventType: eventType.data, days: days.data }
-}
 
 export const routes: RouteObject[] = [
   {
@@ -49,16 +32,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, Component: HomePage },
           { path: 'book', loader: loadEventTypes, Component: EventTypesPage },
-          {
-            path: 'book/:id',
-            loader: loadBooking,
-            action: async ({ request, params }) =>
-              send(async () => createBooking({ path: { id: params.id ?? '' }, body: await request.json() })),
-            // A refused slot is an error status, which skips the re-read; the guest must see the slots as they are now
-            shouldRevalidate: ({ actionResult, defaultShouldRevalidate }) =>
-              actionResult?.code === 'conflict' || actionResult?.code === 'slot_unavailable' || defaultShouldRevalidate,
-            Component: BookingPage,
-          },
+          { path: 'book/:id', loader: loadBooking, action: book, Component: BookingPage },
           {
             path: 'admin',
             Component: AdminLayout,
