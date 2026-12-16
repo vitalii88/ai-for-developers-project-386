@@ -17,7 +17,7 @@ export type BookingData = { eventType: EventType; days: Day[] } | null
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
 // The refused slot may be gone from the re-read slots; day: the chosen day, when it is in the window and another day has a free slot
-function refusalMessage(code: 'conflict' | 'slot_unavailable', start: string, minutes: number, day?: Day) {
+function refusalMessage(code: string, start: string, minutes: number, day?: Day) {
   if (day && freeCount(day) === 0) return 'В этот день свободных слотов не осталось, выберите другой день.'
   const slot = `${time.format(new Date(start))}–${time.format(Date.parse(start) + minutes * 60_000)}`
   return code === 'conflict'

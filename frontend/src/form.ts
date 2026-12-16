@@ -3,24 +3,23 @@ import { data, useFetcher } from 'react-router'
 import type { ApiError } from './client'
 import type { FieldErrors } from './validation'
 
-// What a form's action returns: the saved object, field errors, why a slot cannot be booked, or a failed send
+// What a form's action returns: the saved object, field errors, the code the server refused with, or a failed send
 export type Answer<T> =
   | { saved: T }
   | { fields: Record<string, string> }
-  | { code: 'conflict' | 'slot_unavailable' }
+  | { refused: string }
   | { failed: true }
 
 // Failures carry an error status, so the loaders do not run again: they would fail too and replace the form
-export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>) {
+export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>, refusals: readonly string[] = []) {
   try {
     const result = await call()
     if (result.error === undefined) return { saved: result.data as T }
     // Typed as ApiError, but a network failure gives the TypeError and a non-JSON body its text
     const error = result.error as Partial<ApiError> | null
     if (error?.code === 'validation_failed' && error.fields) return data({ fields: error.fields }, { status: 422 })
-    // A refusal is no failure: the loaders run again, so the page shows the slots as they are now
-    if (error?.code === 'conflict') return { code: error.code }
-    if (error?.code === 'slot_unavailable') return { code: error.code }
+    // A refusal is no failure: the loaders run again, so the page shows its data as it is now
+    if (error?.code && refusals.includes(error.code)) return { refused: error.code }
   } catch {
     // Thrown before or after the request: for the user it is the same failed send
   }
@@ -51,8 +50,8 @@ export function useForm<V extends Record<string, string | number | string[]>, T>
     busy,
     failed: answer !== undefined && 'failed' in answer,
     saved: answer && 'saved' in answer ? answer.saved : undefined,
-    // Why the server refused the sent slot; not while busy, so the page's data has been read again by then
-    refused: !busy && answer && 'code' in answer ? answer.code : undefined,
+    // Why the server refused the sent values; not while busy, so the page's data has been read again by then
+    refused: !busy && answer && 'refused' in answer ? answer.refused : undefined,
     sent,
     setField<K extends keyof V>(field: K, value: V[K]) {
       setValues((current) => ({ ...current, [field]: value }))

@@ -53,7 +53,10 @@ export const routes: RouteObject[] = [
             path: 'book/:id',
             loader: loadBooking,
             action: async ({ request, params }) =>
-              send(async () => createBooking({ path: { id: params.id ?? '' }, body: await request.json() })),
+              send(async () => createBooking({ path: { id: params.id ?? '' }, body: await request.json() }), [
+                'conflict',
+                'slot_unavailable',
+              ]),
             Component: BookingPage,
           },
           {
