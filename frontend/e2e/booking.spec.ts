@@ -16,3 +16,10 @@ test('a failed read shows the load error with a readable retry button', async ({
   await expect(page.getByText('Не удалось загрузить данные')).toBeVisible()
   await expectContrast(page)
 })
+
+test('an unknown event type shows the not-found screen with a readable link to all types', async ({ page }) => {
+  await page.goto('/book/no-such-type')
+
+  await expect(page.getByRole('link', { name: 'Все типы событий' })).toBeVisible()
+  await expectContrast(page)
+})
