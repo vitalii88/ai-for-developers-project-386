@@ -24,8 +24,7 @@ test('the owner creates a type, a guest books it, and the owner sees the booking
   await page.getByRole('link', { name: new RegExp(`^${title}`) }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
 
-  // The window's 14 days start with the server's today, whatever the time and the day of the week; the days around
-  // them in the full weeks are inactive. Today is skipped: its slots may be past.
+  // The window starts with the server's today; the days around it in the full weeks are inactive, and today's slots may be past
   const window: Day[] = await (await page.request.get('/api/event-types/full-path/slots')).json()
   const free = window.slice(1).find((d) => d.slots.some((slot) => slot.free))!
   const dayLabel = dayName.format(new Date(free.date))

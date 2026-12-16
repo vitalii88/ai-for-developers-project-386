@@ -350,8 +350,7 @@ test('a created type is announced by its saved title, joins the list, and the fo
 const dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const toError = 'Время позже начала, до 24:00 с шагом 30 минут'
 
-// Answers the working time page: GET with the saved working time, PUT with put(body), which a success saves.
-// Returns the methods it was asked with.
+// Answers the working time page: GET with the saved time, PUT with put(body); returns the methods it was asked with
 function serveWorkingTime(put: (body: WorkingTimeInput) => Response) {
   const methods: string[] = []
   let saved = workingTime
@@ -378,8 +377,7 @@ const dayBoxes = () =>
 const checkedDays = () => dayBoxes().filter((box) => box.checked).map((box) => box.labels?.[0]?.textContent)
 const hours = (label: string) => (screen.getByRole('combobox', { name: label }) as HTMLInputElement).value
 
-// A click opens a Select's options. jsdom gives every element a zero size, so Mantine hides the open dropdown
-// as detached from its field: the options are in the page, but only hidden: true finds them.
+// jsdom gives every element a zero size, so Mantine hides an open dropdown and only hidden: true finds its options
 function openOptions(label: string) {
   fireEvent.click(screen.getByRole('combobox', { name: label }))
   return within(screen.getByRole('listbox', { name: label, hidden: true }))
@@ -483,8 +481,7 @@ test('when the server fails, the working time form stays with its input and asks
   expect(methods).toEqual(['GET', 'PUT'])
 })
 
-// The window from Monday 14 December 2026. Times come in UTC here, 14:00Z is 09:00 in New York: the page must show
-// New York time whatever zone a time comes in and whatever zone the browser is in (Vitest runs in Los Angeles).
+// Window from Monday 14 December 2026, in UTC (14:00Z is 09:00 New York): the page must show New York time in any zone
 function windowOf(slots: Record<string, Slot[]>, firstDecemberDay = 14): Day[] {
   return Array.from({ length: 14 }, (_, i) => {
     const date = new Date(Date.UTC(2026, 11, firstDecemberDay + i)).toISOString().slice(0, 10)

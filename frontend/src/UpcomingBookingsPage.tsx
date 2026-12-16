@@ -18,14 +18,14 @@ export default function UpcomingBookingsPage() {
       ) : (
         <Stack component="ul" mt="lg" p={0} style={{ listStyle: 'none' }}>
           {bookings.map((booking) => (
-            // Bookings never overlap, so no two share a start
-            // overflowWrap: Card hides overflow, so a long email or comment word would be cut off on a narrow screen
             <Card
               component="li"
+              // Bookings never overlap, so no two share a start
               key={booking.start}
               withBorder
               radius="lg"
               padding="lg"
+              // Card hides overflow, so a long email or comment word would be cut off on a narrow screen
               style={{ overflowWrap: 'anywhere' }}
             >
               <Stack gap="xs">
