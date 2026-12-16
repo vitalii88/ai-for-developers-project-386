@@ -15,7 +15,7 @@ local linters = new Mapping<String, Step> {
   }
   // CODING_STANDARDS.md: a comment is one line; the reviewer still judges the why. Generated code is not ours to shorten
   ["comments"] = new Step {
-    glob = List("**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.sql", "**/*.toml", "**/*.pkl", "**/*.yml", "**/*.yaml", "**/*.sh", "**/Makefile", "**/Dockerfile")
+    glob = List("**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.tsp", "**/*.sql", "**/*.toml", "**/*.pkl", "**/*.yml", "**/*.yaml", "**/*.sh", "**/Makefile", "**/Dockerfile", "**/.gitignore", "**/.dockerignore")
     exclude = hexletFiles + List("frontend/src/client/**", "backend/api/**", "**/node_modules/**")
     check = "scripts/check-one-line-comments.sh {{files}}"
   }
