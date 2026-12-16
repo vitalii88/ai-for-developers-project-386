@@ -57,7 +57,7 @@ export type BookingValues = Required<BookingInput>
 const email =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/
 
-// Whether start gives a slot needs the server, which answers slot_unavailable
+// Whether start gives a slot needs the server, which refuses an unavailable slot
 export function validateBooking(values: BookingValues): FieldErrors<BookingValues> {
   const errors: FieldErrors<BookingValues> = {}
   if (!textFits(values.name.trim(), 100)) {
