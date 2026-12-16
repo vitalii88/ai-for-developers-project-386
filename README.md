@@ -26,6 +26,8 @@ cd ai-for-developers-project-386
 
 ## Деплой
 
+Публичная ссылка: <https://call-booking-ziro.onrender.com>
+
 Render собирает образ из `Dockerfile` ветки `main` и запускает его как бесплатный веб-сервис. Порт сервер берёт из `PORT`. Каждый мёрж в `main` выкатывает новую версию.
 
 ### Хранение данных
