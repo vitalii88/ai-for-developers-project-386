@@ -77,6 +77,18 @@ curl -sf "$url/book" | grep -q '<div id="root"></div>'
 test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/no-such-thing")" = 404
 '''
 
+[tasks.e2e-deployed]
+description = "Run the guest-and-owner and conflict e2e specs against the deployed service; they create fixed event types, so run once per fresh deploy"
+depends = ["deps"]
+dir = "frontend"
+env = { E2E_BASE_URL = "https://call-booking-ziro.onrender.com" }
+run = '''
+# A sleeping free service answers its first request after about a minute
+curl -sf --retry 6 --retry-all-errors --retry-delay 10 --max-time 180 -o /dev/null "$E2E_BASE_URL/"
+npx --no -- playwright install chromium
+npx --no -- playwright test full-path conflict
+'''
+
 [tasks.audit]
 description = "Check links and known vulnerabilities; needs the network, so CI runs it weekly"
 run = "hk run audit --all"
