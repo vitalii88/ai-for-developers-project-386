@@ -6,12 +6,12 @@ experimental = true # mise daemons
 
 [tools]
 betterleaks = "1.10.1"
-go = "1.27.4"
+go = "1.27.4" # the Dockerfile pins the same version
 golangci-lint = "2.15.0"
 hk = "2.15.0"
 jactionlint = "2.7.1"
 lychee = "0.24.2"
-node = "26.14.0" # commitlint and the frontend
+node = "26.14.0" # commitlint and the frontend; the Dockerfile pins the same version
 osv-scanner = "2.7.1"
 pitchfork = "2.37.0" # runs mise daemons
 rumdl = "0.3.11"
@@ -43,6 +43,11 @@ description = "Start the backend (:8080) and frontend (:5173) in the background;
 depends = ["deps"]
 run = "mise daemons start"
 
+[tasks.generate]
+description = "Regenerate OpenAPI, the TS client and the Go server code from the TypeSpec contract"
+depends = ["deps"]
+run = "make generate"
+
 [tasks.setup]
 description = "Install the Node tools and the git hooks"
 depends = ["deps"]
@@ -52,6 +57,26 @@ run = "hk install --mise"
 description = "Run every check; CI runs exactly this"
 depends = ["deps"]
 run = "hk check --all"
+
+[tasks.check-image]
+description = "Build the Docker image, run it and check its answers; needs a Docker daemon, so mise run check leaves it out"
+run = '''
+tag=call-booking-check:$$
+cid=
+# Remove the container and the image whatever happens; on failure show the server log first
+trap 'rc=$?; set +ex; if [ -n "$cid" ]; then [ $rc -eq 0 ] || docker logs "$cid"; docker rm -f "$cid" >/dev/null; fi; docker image rm "$tag" >/dev/null 2>&1; exit $rc' EXIT
+trap 'exit 130' INT TERM
+docker build -t "$tag" .
+set -x
+# PORT is not the default 8080, so a server that ignores it fails; the host port is any free one
+cid=$(docker run -d -e PORT=3000 -p 127.0.0.1::3000 "$tag")
+url=http://$(docker port "$cid" 3000)
+# Until the server listens, the published port may reset connections: retry until any HTTP answer
+curl -s --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null "$url/"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = 200
+curl -sf "$url/book" | grep -q '<div id="root"></div>'
+test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/no-such-thing")" = 404
+'''
 
 [tasks.audit]
 description = "Check links and known vulnerabilities; needs the network, so CI runs it weekly"

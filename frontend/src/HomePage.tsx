@@ -1,5 +1,6 @@
 import { Badge, Box, Button, Card, Container, List, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { Link } from 'react-router'
+import MainHeading from './MainHeading'
 
 export default function HomePage() {
   return (
@@ -13,9 +14,7 @@ export default function HomePage() {
             <Badge variant="white" color="dark" size="lg">
               Запись за минуту
             </Badge>
-            <Title order={1} fz={48}>
-              Запись на звонок
-            </Title>
+            <MainHeading fz={48}>Запись на звонок</MainHeading>
             {/* gray.7, not dimmed: dimmed is too pale on the gradient for WCAG AA */}
             <Text size="lg" c="gray.7">
               Хватит переписываться в поисках удобного времени: откройте календарь, выберите свободное окно — и звонок
@@ -39,7 +38,7 @@ export default function HomePage() {
             <List mt="md" spacing="xs" c="gray.7">
               <List.Item>Свободное время на 14 дней вперёд</List.Item>
               <List.Item>Длительность звонка под вашу задачу</List.Item>
-              <List.Item>Без накладок: одно время — одна запись</List.Item>
+              <List.Item>Записи не пересекаются: одно время — одна запись</List.Item>
             </List>
           </Card>
         </SimpleGrid>

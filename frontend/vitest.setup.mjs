@@ -1,8 +1,19 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { client } from './src/client/client.gen.ts';
+
+// A zone west of UTC catches a page that uses the local zone, for a time and for a date (UTC midnight is the day before)
+process.env.TZ = 'America/Los_Angeles';
 
 // Testing Library cleans up by itself only when Vitest globals are on; they are off here
 afterEach(cleanup);
+
+// Node cannot build a Request from a relative URL
+client.setConfig({ baseUrl: 'http://localhost' });
+// A test that sets no response fails instead of reusing the last one
+beforeEach(() => {
+  client.setConfig({ fetch: () => Promise.reject(new Error('this test set no fetch response')) });
+});
 
 // jsdom lacks these browser APIs and Mantine needs them (https://mantine.dev/guides/vitest/)
 const { getComputedStyle } = window;
@@ -29,6 +40,9 @@ if (!document.fonts) {
     value: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
   });
 }
+
+// jsdom lacks it and ScrollRestoration calls it on every navigation
+window.scrollTo = () => {};
 
 class ResizeObserver {
   observe() {}

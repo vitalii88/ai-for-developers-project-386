@@ -21,6 +21,8 @@ local linters = new Mapping<String, Step> {
   ["eslint"] = (Builtins.eslint) {
     dir = "frontend"
     prefix = List("npx", "--no", "--")
+    // eslint.config.js already ignores the generated client; passed by name, its files only print "File ignored" warnings
+    exclude = List("src/client/**")
     depends = "deps"
   }
   // -b follows the project references in tsconfig.json; -p on it alone would check nothing
@@ -41,6 +43,16 @@ local tests = new Mapping<String, Step> {
     dir = "frontend"
     depends = "deps"
     check = "npx --no -- vitest run"
+  }
+  ["check-generated"] = new Step {
+    depends = "deps"
+    check = "make check-generated"
+  }
+  // install does nothing once this Playwright version's Chromium is downloaded
+  ["playwright"] = new Step {
+    dir = "frontend"
+    depends = "deps"
+    check = "npx --no -- playwright install chromium && npx --no -- playwright test"
   }
 }
 
