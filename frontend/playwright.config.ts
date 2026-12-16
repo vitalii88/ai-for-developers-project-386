@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { defineConfig } from '@playwright/test'
 
-// Not 8080 and 5173, so the run works next to mise run dev; a busy port fails it, so tests never write to the dev database
-const API_PORT = 18080
-const WEB_PORT = 15173
+// Not 8080 and 5173, so it runs next to mise run dev; the offset from this directory gives parallel worktrees their own ports, and a busy one fails the run
+const offset = createHash('sha256').update(import.meta.dirname).digest().readUInt32BE(0) % 900
+const API_PORT = 18080 + offset
+const WEB_PORT = 15173 + offset
 
 // hk stops a step with SIGKILL, and the servers run in their own process group: they stop when stdin, Playwright's pipe, closes
 const tiedToRun = (command: string) =>
