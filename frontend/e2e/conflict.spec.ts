@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectContrast } from './contrast.ts'
 
 type Day = { date: string; slots: { start: string; free: boolean }[] }
 
@@ -38,6 +39,7 @@ test('a slot taken while the guest fills the form: the guest sees why, the slot 
   const message = page.getByRole('group', { name: /^Слоты, / }).getByRole('alert')
   await expect(message).toHaveText('Слот 10:00–11:00 уже заняли, пока вы оформляли запись. Выберите другой свободный слот.')
   await expect(message).toBeInViewport()
+  await expectContrast(page)
   await expect(page.getByRole('button', { name: '10:00 – 11:00, Занято' })).toBeDisabled()
   await expect(page.getByLabel('Имя')).toHaveValue('Пётр Конфликт')
   await expect(page.getByLabel('Email')).toHaveValue('petr.conflict@example.com')

@@ -13,6 +13,12 @@ local linters = new Mapping<String, Step> {
   ["agnix"] = new Step {
     check = "agnix --strict ."
   }
+  // CODING_STANDARDS.md: a comment is one line; the reviewer still judges the why. Generated code is not ours to shorten
+  ["comments"] = new Step {
+    glob = List("**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.tsp", "**/*.sql", "**/*.toml", "**/*.pkl", "**/*.yml", "**/*.yaml", "**/*.sh", "**/Makefile", "**/Dockerfile", "**/.gitignore", "**/.dockerignore")
+    exclude = hexletFiles + List("frontend/src/client/**", "backend/api/**", "**/node_modules/**")
+    check = "scripts/check-one-line-comments.sh {{files}}"
+  }
   ["golangci-lint"] = Builtins.golangci_lint
   // node_modules is per worktree, so frontend steps wait for it and a fresh worktree installs instead of failing
   ["deps"] = new Step {
@@ -89,8 +95,7 @@ hooks {
       ["betterleaks-history"] = new Step {
         check = "betterleaks git --redact --no-banner"
       }
-      // A range off main lints the branch; on main itself the range is empty (commitlint exits 9),
-      // so lint the last commit, which is where a squash merge lands. A missing origin/main still fails.
+      // On main the range off origin/main is empty (commitlint exits 9), so lint the last commit, where a squash merge lands
       ["commitlint"] = new Step {
         check =
           """
