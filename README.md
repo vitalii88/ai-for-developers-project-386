@@ -9,20 +9,41 @@
 
 ## Стек
 
-- Разное
+- Контракт API: TypeSpec (`api/main.tsp`). Из него генерируются OpenAPI (`api/openapi.yaml`), клиент для фронтенда (Hey API) и серверные типы и маршруты (oapi-codegen).
+- Бэкенд: Go со стандартным `net/http`, SQLite через `modernc.org/sqlite`.
+- Фронтенд: React, TypeScript, Vite, Mantine, React Router.
+- Тесты и линтеры: `go test`, golangci-lint, Vitest, Playwright, ESLint, `tsc`.
+- Инструменты: mise закрепляет версии и запускает задачи, hk — git-хуки и проверки, Docker — образ приложения, Render — хостинг.
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Нужны [mise](https://mise.jdx.dev) и, для образа, Docker. Остальные инструменты mise ставит сам по версиям из `mise.toml`.
 
 ```bash
 git clone https://github.com/vitalii88/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise trust
+mise install
+mise run setup
 ```
+
+`mise run setup` ставит Node-пакеты и git-хуки. Переменные окружения не нужны: сервер слушает порт из `PORT`, по умолчанию 8080.
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+mise run dev          # в фоне: бэкенд :8080, фронтенд http://localhost:5173
+mise daemons stop     # остановить их
+mise run check        # все проверки, как в CI
+mise run check-image  # собрать Docker-образ, запустить его и проверить ответы
+```
+
+Гость записывается на `/book`, владелец работает в `/admin`. Образ можно запустить и вручную, приложение откроется на <http://localhost:8080>:
+
+```bash
+docker build -t call-booking .
+docker run --rm -p 8080:8080 call-booking
+```
 
 ## Деплой
 
