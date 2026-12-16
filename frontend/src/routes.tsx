@@ -54,9 +54,6 @@ export const routes: RouteObject[] = [
             loader: loadBooking,
             action: async ({ request, params }) =>
               send(async () => createBooking({ path: { id: params.id ?? '' }, body: await request.json() })),
-            // A refused slot is an error status, which skips the re-read; the guest must see the slots as they are now
-            shouldRevalidate: ({ actionResult, defaultShouldRevalidate }) =>
-              actionResult?.code === 'conflict' || actionResult?.code === 'slot_unavailable' || defaultShouldRevalidate,
             Component: BookingPage,
           },
           {

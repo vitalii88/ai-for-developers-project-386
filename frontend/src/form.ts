@@ -18,9 +18,9 @@ export async function send<T>(call: () => Promise<{ data?: T; error?: unknown }>
     // Typed as ApiError, but a network failure gives the TypeError and a non-JSON body its text
     const error = result.error as Partial<ApiError> | null
     if (error?.code === 'validation_failed' && error.fields) return data({ fields: error.fields }, { status: 422 })
-    // The booking page tells them apart by code; their API statuses keep the loaders from running again
-    if (error?.code === 'conflict') return data({ code: error.code }, { status: 409 })
-    if (error?.code === 'slot_unavailable') return data({ code: error.code }, { status: 422 })
+    // A refusal is no failure: the loaders run again, so the page shows the slots as they are now
+    if (error?.code === 'conflict') return { code: error.code }
+    if (error?.code === 'slot_unavailable') return { code: error.code }
   } catch {
     // Thrown before or after the request: for the user it is the same failed send
   }
