@@ -3,16 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLoaderData } from 'react-router'
 import BookedSlot from './BookedSlot'
-import type { Booking, Day, EventType } from './client'
+import type { BookingData } from './booking'
+import type { Booking, Day } from './client'
 import { useForm } from './form'
 import { dayName, time, weekdays } from './format'
 import FormSubmit from './FormSubmit'
 import MainHeading from './MainHeading'
 import Placeholder from './Placeholder'
 import { validateBooking, type BookingValues } from './validation'
-
-// null: the server has no type with this id
-export type BookingData = { eventType: EventType; days: Day[] } | null
 
 const freeCount = (day: Day) => day.slots.filter((slot) => slot.free).length
 
