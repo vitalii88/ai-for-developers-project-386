@@ -5,6 +5,8 @@ import { defineConfig } from '@playwright/test'
 const offset = createHash('sha256').update(import.meta.dirname).digest().readUInt32BE(0) % 900
 const API_PORT = 18080 + offset
 const WEB_PORT = 15173 + offset
+// Set by mise run e2e-deployed: the specs run against the deployed service, with no local servers
+const deployed = process.env.E2E_BASE_URL
 
 // hk stops a step with SIGKILL, and the servers run in their own process group: they stop when stdin, Playwright's pipe, closes
 const tiedToRun = (command: string) =>
@@ -16,8 +18,8 @@ export default defineConfig({
   // One server and one database: bookings of any type conflict, so tests must not run side by side
   workers: 1,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${WEB_PORT}` },
-  webServer: [
+  use: { baseURL: deployed ?? `http://localhost:${WEB_PORT}` },
+  webServer: deployed ? undefined : [
     {
       name: 'api',
       cwd: '../backend',
