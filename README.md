@@ -36,19 +36,24 @@ Render собирает образ из `Dockerfile` ветки `main` и зап
 
 ### MCP-сервер Render
 
-Через MCP-сервер Render агент создаёт сервис, выкатывает его и проверяет. Для Claude Code сервер описан в `.mcp.json`: там только адрес `https://mcp.render.com/mcp`, ключей нет.
+Через MCP-сервер Render агент создаёт сервис, выкатывает его и проверяет. Для Claude Code сервер описан в `.mcp.json`: адрес `https://mcp.render.com/mcp` и заголовок, в который Claude Code подставляет API-ключ из переменной окружения `RENDER_API_KEY`. Самого ключа в репозитории нет.
 
-1. Запустите Claude Code в корне репозитория и подтвердите запрос на подключение проектного MCP-сервера `render`.
-2. Выполните `/mcp`, выберите `render` и войдите в Render в браузере (OAuth). Токен хранит Claude Code, в репозиторий он не попадает.
-3. Попросите агента выбрать рабочее пространство Render: `Set my Render workspace to <имя>`.
+1. Создайте API-ключ в Render: Account Settings → API Keys.
 
-Если OAuth недоступен, подключитесь по API-ключу. Создайте ключ в Account Settings на Render, сохраните его в переменной окружения `RENDER_API_KEY` и добавьте сервер в локальные настройки Claude Code, а не в репозиторий:
+2. В терминале введите ключ в переменную окружения и запустите Claude Code в корне репозитория. `read -rs` ждёт ввода без подсказки: вставьте ключ и нажмите Enter. Ключ не появится на экране и не останется в истории команд:
 
-```bash
-claude mcp add --transport http --scope local \
-  render-api https://mcp.render.com/mcp \
-  --header "Authorization: Bearer $RENDER_API_KEY"
-```
+   ```bash
+   read -rs RENDER_API_KEY && export RENDER_API_KEY
+   claude
+   ```
+
+3. Подтвердите запрос на подключение проектного MCP-сервера `render`. Его состояние показывает `/mcp`.
+
+4. Попросите агента выбрать рабочее пространство Render: `Set my Render workspace to <имя>`.
+
+Ключ даёт доступ к рабочему пространству Render с теми правами, которые ему выданы, поэтому не сохраняйте его в файлы внутри репозитория. Отозвать ключ можно там же, где он создан.
+
+Вход по OAuth из Claude Code не работает: Claude Code сообщает, что сервер авторизации Render не поддерживает динамическую регистрацию клиента. Без ключа Render можно подключить через claude.ai: в `/mcp` есть пункт «Connect on claude.ai».
 
 ---
 
