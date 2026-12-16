@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/vitalii88/ai-for-developers-project-386/compare/v0.1.0...v0.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* connect the Render MCP server with an API key from the environment ([d71cfdb](https://github.com/vitalii88/ai-for-developers-project-386/commit/d71cfdb134c6695e2cc7ff832274aefe763a6d2f))
+* connect the Render MCP server with an API key from the environment ([12dd136](https://github.com/vitalii88/ai-for-developers-project-386/commit/12dd13611cc4e9b74c094c3228f26f897d006ae3)), refs [#62](https://github.com/vitalii88/ai-for-developers-project-386/issues/62)
+
 ## 0.1.0 (2026-12-16)
 
 
