@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { defineConfig } from '@playwright/test'
 
-// Not 8080 and 5173, so it runs next to mise run dev; the offset from this directory gives parallel worktrees their own ports, and a busy one fails the run
+// Not 8080 and 5173, so it runs next to mise run dev; the offset gives each worktree its own ports
 const offset = createHash('sha256').update(import.meta.dirname).digest().readUInt32BE(0) % 900
 const API_PORT = 18080 + offset
 const WEB_PORT = 15173 + offset
